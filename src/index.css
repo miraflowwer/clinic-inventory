@@ -1122,11 +1122,11 @@
   clip-path: circle(150% at 50% 50%);
 }
 
-/* Guided demo tour animations (compositor-only, calm & zero jitter) */
+/* Guided demo tour animations (compositor-only, balanced & steady) */
 @keyframes tourCopyReveal {
   0% {
     opacity: 0;
-    transform: translate3d(0, 6px, 0);
+    transform: translate3d(0, 7px, 0);
   }
   100% {
     opacity: 1;
@@ -1145,34 +1145,58 @@
   }
 }
 
+@keyframes tourCardEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes tourCardExit {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.96);
+  }
+}
+
 .animate-tour-backdrop-fade {
-  animation: backdropIrisIn 220ms var(--ease-clinic) backwards;
+  animation: backdropIrisIn 280ms cubic-bezier(0.35, 0.1, 0.25, 1) backwards;
 }
 
 .animate-tour-backdrop-exit {
-  animation: backdropIrisOut 140ms var(--ease-exit) forwards;
+  animation: backdropIrisOut 240ms var(--ease-exit) forwards;
   pointer-events: none;
 }
 
 .animate-tour-card-pop {
-  animation: cardStampIn 200ms var(--ease-clinic) backwards;
+  transform-origin: center center;
+  animation: tourCardEnter 280ms cubic-bezier(0.35, 0.1, 0.25, 1) both;
 }
 
 .animate-tour-card-exit {
-  animation: cardStampOut 140ms var(--ease-exit) forwards;
+  transform-origin: center center;
+  animation: tourCardExit 240ms cubic-bezier(0.4, 0, 0.6, 1) forwards;
   pointer-events: none;
 }
 
 .animate-tour-copy-reveal {
-  animation: tourCopyReveal 160ms var(--ease-clinic) both;
+  animation: tourCopyReveal 280ms cubic-bezier(0.35, 0.1, 0.25, 1) 140ms both;
 }
 
 .animate-tour-strip-in {
-  animation: tourStripIn 160ms var(--ease-clinic) both;
+  animation: tourStripIn 260ms cubic-bezier(0.35, 0.1, 0.25, 1) both;
 }
 
 .animate-tour-check-pop {
-  animation: checkStampPop 200ms var(--ease-spring) backwards;
+  animation: checkStampPop 260ms var(--ease-spring) backwards;
 }
 
 .tour-card-shell {
@@ -1182,11 +1206,11 @@
 
 .tour-dot-transition {
   transition-property: width, background-color, transform;
-  transition-duration: 180ms;
-  transition-timing-function: var(--ease-clinic);
+  transition-duration: 300ms;
+  transition-timing-function: cubic-bezier(0.35, 0.1, 0.25, 1);
 }
 
-/* Guided demo tour spotlight beacon ring (calm, steady amber halo) */
+/* Guided demo tour spotlight beacon ring (calm, unhurried amber halo) */
 @keyframes demoSpotlightRing {
   0%, 100% {
     box-shadow: 0 0 0 3px #F2B441, 0 0 0 6px rgba(242, 180, 65, 0.34), 0 0 20px rgba(242, 180, 65, 0.18);
@@ -1197,7 +1221,7 @@
 }
 
 .demo-spotlight-ring {
-  animation: demoSpotlightRing 1600ms ease-in-out infinite;
+  animation: demoSpotlightRing 2400ms ease-in-out infinite;
   will-change: transform;
 }
 
@@ -1212,7 +1236,7 @@
 }
 
 .demo-target-pulse {
-  animation: demoTargetPulse 1400ms ease-in-out infinite;
+  animation: demoTargetPulse 2100ms ease-in-out infinite;
 }
 
 /* Directional pointer nudges aimed toward the highlighted target */
@@ -1253,19 +1277,19 @@
 }
 
 .demo-arrow-up {
-  animation: arrowBobUp 900ms ease-in-out infinite;
+  animation: arrowBobUp 1500ms ease-in-out infinite;
 }
 
 .demo-arrow-down {
-  animation: arrowBobDown 900ms ease-in-out infinite;
+  animation: arrowBobDown 1500ms ease-in-out infinite;
 }
 
 .demo-arrow-left {
-  animation: arrowBobLeft 900ms ease-in-out infinite;
+  animation: arrowBobLeft 1500ms ease-in-out infinite;
 }
 
 .demo-arrow-right {
-  animation: arrowBobRight 900ms ease-in-out infinite;
+  animation: arrowBobRight 1500ms ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1277,6 +1301,7 @@
   .demo-arrow-right,
   .animate-tour-copy-reveal,
   .animate-tour-card-pop,
+  .animate-tour-card-exit,
   .animate-tour-strip-in {
     animation: none !important;
   }

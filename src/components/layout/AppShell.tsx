@@ -237,7 +237,7 @@ export function AppShell({
         <div
           data-tour-strip="true"
           className={`order-3 px-4 py-1.5 xshort:py-1 text-center border-b shrink-0 relative z-50 ${
-            demoStripPresence.isClosing ? 'opacity-0 transition-opacity duration-150' : 'animate-tour-strip-in'
+            demoStripPresence.isClosing ? 'opacity-0 transition-opacity duration-[240ms] ease-out' : 'animate-tour-strip-in'
           }`}
           style={{
             backgroundColor: 'var(--accent-secondary)',

@@ -1,3 +1,9 @@
+export type ViewportProfile =
+  | 'portrait-phone'
+  | 'landscape-phone'
+  | 'tablet-portrait'
+  | 'wide-desktop';
+
 export interface SpotlightRect {
   left: number;
   top: number;
@@ -9,14 +15,33 @@ export interface CardPlacement {
   top: number;
   left: number;
   width: number;
+  maxHeight: number;
   arrowDirection: 'up' | 'down' | 'left' | 'right' | 'none';
   arrowOffset: number;
+  profile: ViewportProfile;
 }
 
 const DEFAULT_PADDING = 8;
 const VIEWPORT_MARGIN = 12;
 const CARD_GAP = 22;
+const COMPACT_CARD_GAP = 16;
 const ARROW_SAFE_INSET = 32;
+
+export function resolveViewportProfile(
+  viewportWidth: number,
+  viewportHeight: number
+): ViewportProfile {
+  if (viewportHeight <= 540 && (viewportWidth > viewportHeight || viewportWidth >= 500)) {
+    return 'landscape-phone';
+  }
+  if (viewportWidth >= 900) {
+    return 'wide-desktop';
+  }
+  if (viewportWidth >= 640) {
+    return 'tablet-portrait';
+  }
+  return 'portrait-phone';
+}
 
 export function clampSpotlightRect(
   rect: SpotlightRect,
@@ -57,6 +82,17 @@ export function unionSpotlightRects(rects: SpotlightRect[]): SpotlightRect | nul
     width: maxRight - minLeft,
     height: maxBottom - minTop,
   };
+}
+
+/**
+ * Computes the straight-line center-to-center travel distance between two spotlight rects.
+ */
+export function spotlightDistance(a: SpotlightRect, b: SpotlightRect): number {
+  const ax = a.left + a.width / 2;
+  const ay = a.top + a.height / 2;
+  const bx = b.left + b.width / 2;
+  const by = b.top + b.height / 2;
+  return Math.hypot(bx - ax, by - ay);
 }
 
 /**
@@ -102,6 +138,8 @@ export function computeCardPlacement(params: {
   cardHeight: number;
   maxCardWidth?: number;
   topSafeInset?: number;
+  bottomSafeInset?: number;
+  viewportProfile?: ViewportProfile;
   preferSide?: 'auto' | 'right' | 'left' | 'above' | 'below';
 }): CardPlacement {
   const {
@@ -111,20 +149,41 @@ export function computeCardPlacement(params: {
     cardHeight,
     maxCardWidth = 420,
     topSafeInset = VIEWPORT_MARGIN,
+    bottomSafeInset = VIEWPORT_MARGIN,
     preferSide = 'auto',
   } = params;
 
-  const isWideShort = viewportHeight <= 520 && viewportWidth >= 560;
-  const effectiveMaxTop = Math.max(
-    VIEWPORT_MARGIN,
-    viewportHeight - cardHeight - VIEWPORT_MARGIN
-  );
-  const minTop = Math.min(Math.max(VIEWPORT_MARGIN, topSafeInset), effectiveMaxTop);
+  const profile =
+    params.viewportProfile ?? resolveViewportProfile(viewportWidth, viewportHeight);
+  const isLandscapePhone = profile === 'landscape-phone';
+  const isWideDesktop = profile === 'wide-desktop';
+  const isTabletPortrait = profile === 'tablet-portrait';
+  const isSidePreferred = isWideDesktop || isLandscapePhone;
 
-  const effectiveMaxWidth = isWideShort ? Math.min(maxCardWidth, 310) : maxCardWidth;
+  const margin = isLandscapePhone ? 10 : VIEWPORT_MARGIN;
+  const gap = isLandscapePhone ? COMPACT_CARD_GAP : CARD_GAP;
+
+  const safeBottom = Math.max(margin, bottomSafeInset);
+  const safeTop = Math.max(margin, topSafeInset);
+  const maxHeight = Math.max(180, Math.round(viewportHeight - safeTop - safeBottom));
+
+  const effectiveMaxTop = Math.max(
+    margin,
+    viewportHeight - cardHeight - safeBottom
+  );
+  const minTop = Math.min(safeTop, effectiveMaxTop);
+
+  const profileWidthCap = isLandscapePhone
+    ? 320
+    : isTabletPortrait
+      ? 380
+      : isWideDesktop
+        ? maxCardWidth
+        : Math.min(maxCardWidth, 380);
+  const effectiveMaxWidth = Math.min(maxCardWidth, profileWidthCap);
   const width = Math.max(
     240,
-    Math.min(effectiveMaxWidth, viewportWidth - VIEWPORT_MARGIN * 2)
+    Math.min(effectiveMaxWidth, viewportWidth - margin * 2)
   );
 
   if (!cutout) {
@@ -132,21 +191,26 @@ export function computeCardPlacement(params: {
       left: Math.round((viewportWidth - width) / 2),
       top: Math.max(
         minTop,
-        Math.min(effectiveMaxTop, Math.round(viewportHeight - cardHeight - 96))
+        Math.min(
+          effectiveMaxTop,
+          Math.round(viewportHeight - cardHeight - safeBottom - (isLandscapePhone ? 12 : 48))
+        )
       ),
       width: Math.round(width),
+      maxHeight,
       arrowDirection: 'none',
       arrowOffset: 0,
+      profile,
     };
   }
 
-  const spaceBelow = viewportHeight - (cutout.top + cutout.height) - VIEWPORT_MARGIN;
+  const spaceBelow = viewportHeight - (cutout.top + cutout.height) - safeBottom;
   const spaceAbove = cutout.top - minTop;
-  const spaceRight = viewportWidth - (cutout.left + cutout.width) - VIEWPORT_MARGIN;
-  const spaceLeft = cutout.left - VIEWPORT_MARGIN;
+  const spaceRight = viewportWidth - (cutout.left + cutout.width) - margin;
+  const spaceLeft = cutout.left - margin;
 
   const clampLeft = (value: number) =>
-    Math.max(VIEWPORT_MARGIN, Math.min(viewportWidth - width - VIEWPORT_MARGIN, value));
+    Math.max(margin, Math.min(viewportWidth - width - margin, value));
   const clampTop = (value: number) =>
     Math.max(minTop, Math.min(effectiveMaxTop, value));
 
@@ -155,69 +219,105 @@ export function computeCardPlacement(params: {
 
   const placeBelow = (): CardPlacement => {
     const left = Math.round(clampLeft(targetCenterX - width / 2));
-    const top = Math.round(clampTop(cutout.top + cutout.height + CARD_GAP));
+    const top = Math.round(clampTop(cutout.top + cutout.height + gap));
     const arrowOffset = Math.round(
       Math.max(ARROW_SAFE_INSET, Math.min(width - ARROW_SAFE_INSET, targetCenterX - left))
     );
-    return { left, top, width: Math.round(width), arrowDirection: 'up', arrowOffset };
+    return {
+      left,
+      top,
+      width: Math.round(width),
+      maxHeight,
+      arrowDirection: 'up',
+      arrowOffset,
+      profile,
+    };
   };
 
   const placeAbove = (): CardPlacement => {
     const left = Math.round(clampLeft(targetCenterX - width / 2));
-    const top = Math.round(clampTop(cutout.top - cardHeight - CARD_GAP));
+    const top = Math.round(clampTop(cutout.top - cardHeight - gap));
     const arrowOffset = Math.round(
       Math.max(ARROW_SAFE_INSET, Math.min(width - ARROW_SAFE_INSET, targetCenterX - left))
     );
-    return { left, top, width: Math.round(width), arrowDirection: 'down', arrowOffset };
+    return {
+      left,
+      top,
+      width: Math.round(width),
+      maxHeight,
+      arrowDirection: 'down',
+      arrowOffset,
+      profile,
+    };
   };
 
   const placeRight = (): CardPlacement => {
-    const left = Math.round(clampLeft(cutout.left + cutout.width + CARD_GAP));
+    const left = Math.round(clampLeft(cutout.left + cutout.width + gap));
     const top = Math.round(clampTop(targetCenterY - cardHeight / 2));
     const arrowOffset = Math.round(
       Math.max(ARROW_SAFE_INSET, Math.min(cardHeight - ARROW_SAFE_INSET, targetCenterY - top))
     );
-    return { left, top, width: Math.round(width), arrowDirection: 'left', arrowOffset };
+    return {
+      left,
+      top,
+      width: Math.round(width),
+      maxHeight,
+      arrowDirection: 'left',
+      arrowOffset,
+      profile,
+    };
   };
 
   const placeLeft = (): CardPlacement => {
-    const left = Math.round(clampLeft(cutout.left - width - CARD_GAP));
+    const left = Math.round(clampLeft(cutout.left - width - gap));
     const top = Math.round(clampTop(targetCenterY - cardHeight / 2));
     const arrowOffset = Math.round(
       Math.max(ARROW_SAFE_INSET, Math.min(cardHeight - ARROW_SAFE_INSET, targetCenterY - top))
     );
-    return { left, top, width: Math.round(width), arrowDirection: 'right', arrowOffset };
+    return {
+      left,
+      top,
+      width: Math.round(width),
+      maxHeight,
+      arrowDirection: 'right',
+      arrowOffset,
+      profile,
+    };
   };
 
-  const isWide = viewportWidth >= 900 || isWideShort;
+  // Honor explicit step preference first when space comfortably allows it
+  if (preferSide === 'right' && spaceRight >= width + gap) return placeRight();
+  if (preferSide === 'left' && spaceLeft >= width + gap) return placeLeft();
+  if (preferSide === 'above' && spaceAbove >= cardHeight + gap) return placeAbove();
+  if (preferSide === 'below' && spaceBelow >= cardHeight + gap) return placeBelow();
 
-  if (preferSide === 'right' && spaceRight >= width + CARD_GAP) return placeRight();
-  if (preferSide === 'left' && spaceLeft >= width + CARD_GAP) return placeLeft();
-  if (preferSide === 'above' && spaceAbove >= cardHeight + CARD_GAP) return placeAbove();
-  if (preferSide === 'below' && spaceBelow >= cardHeight + CARD_GAP) return placeBelow();
+  // Landscape phones and wide tablet/desktop layouts prefer side-panel placement
+  if (isSidePreferred && spaceRight >= width + gap) return placeRight();
+  if (isSidePreferred && spaceLeft >= width + gap) return placeLeft();
 
-  if (isWide && spaceRight >= width + CARD_GAP) return placeRight();
-  if (isWide && spaceLeft >= width + CARD_GAP) return placeLeft();
-  if (spaceBelow >= cardHeight + CARD_GAP) return placeBelow();
-  if (spaceAbove >= cardHeight + CARD_GAP) return placeAbove();
-  if (spaceRight >= width + CARD_GAP) return placeRight();
-  if (spaceLeft >= width + CARD_GAP) return placeLeft();
+  // Portrait phones and tablet portraits prefer vertical placement opposite the target
+  if (spaceBelow >= cardHeight + gap) return placeBelow();
+  if (spaceAbove >= cardHeight + gap) return placeAbove();
+  if (spaceRight >= width + gap) return placeRight();
+  if (spaceLeft >= width + gap) return placeLeft();
 
-  // Tight fallback: on landscape phones prefer docking horizontally opposite the target
-  if (isWideShort) {
+  // Tight fallback: on landscape phones dock horizontally opposite the target
+  if (isLandscapePhone) {
     const dockRight = targetCenterX < viewportWidth / 2;
     return {
       left: dockRight
-        ? Math.round(viewportWidth - width - VIEWPORT_MARGIN)
-        : VIEWPORT_MARGIN,
+        ? Math.round(viewportWidth - width - margin)
+        : margin,
       top: Math.round(clampTop(targetCenterY - cardHeight / 2)),
       width: Math.round(width),
+      maxHeight,
       arrowDirection: 'none',
       arrowOffset: 0,
+      profile,
     };
   }
 
-  // Portrait fallback: dock near the opposite vertical half so the highlight remains visible
+  // Portrait fallback: dock near the opposite vertical half strictly inside safe insets
   const dockAtTop = targetCenterY > viewportHeight / 2;
   return {
     left: Math.round(clampLeft(targetCenterX - width / 2)),
@@ -225,7 +325,9 @@ export function computeCardPlacement(params: {
       ? Math.round(minTop)
       : Math.round(effectiveMaxTop),
     width: Math.round(width),
+    maxHeight,
     arrowDirection: 'none',
     arrowOffset: 0,
+    profile,
   };
 }

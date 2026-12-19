@@ -4,6 +4,8 @@ import {
   buildSpotlightSvgPath,
   clampSpotlightRect,
   computeCardPlacement,
+  resolveViewportProfile,
+  spotlightDistance,
   unionSpotlightRects,
 } from './tourSpotlight';
 
@@ -154,6 +156,52 @@ test('computeCardPlacement keeps fuller 8-step caption card onscreen on 375x667 
   assert.ok(placement.left + placement.width <= 375 - 12);
   assert.ok(placement.top >= 48);
   assert.ok(placement.top + 320 <= 667 - 12);
+});
+
+test('resolveViewportProfile classifies all four screen and orientation profiles', () => {
+  assert.equal(resolveViewportProfile(390, 844), 'portrait-phone');
+  assert.equal(resolveViewportProfile(844, 390), 'landscape-phone');
+  assert.equal(resolveViewportProfile(915, 412), 'landscape-phone');
+  assert.equal(resolveViewportProfile(768, 1024), 'tablet-portrait');
+  assert.equal(resolveViewportProfile(1440, 900), 'wide-desktop');
+  assert.equal(
+    spotlightDistance(
+      { left: 0, top: 0, width: 100, height: 100 },
+      { left: 300, top: 400, width: 100, height: 100 }
+    ),
+    500
+  );
+});
+
+test('computeCardPlacement clears bottomSafeInset on portrait phones and returns matching maxHeight', () => {
+  const placement = computeCardPlacement({
+    cutout: { left: 20, top: 96, width: 350, height: 120 },
+    viewportWidth: 390,
+    viewportHeight: 844,
+    cardHeight: 280,
+    topSafeInset: 72,
+    bottomSafeInset: 88,
+    preferSide: 'below',
+  });
+  assert.equal(placement.profile, 'portrait-phone');
+  assert.equal(placement.arrowDirection, 'up');
+  assert.ok(placement.top + 280 <= 844 - 88);
+  assert.equal(placement.maxHeight, 844 - 72 - 88);
+});
+
+test('computeCardPlacement adapts cleanly for tablet portrait vertical flow', () => {
+  const placement = computeCardPlacement({
+    cutout: { left: 80, top: 120, width: 608, height: 160 },
+    viewportWidth: 768,
+    viewportHeight: 1024,
+    cardHeight: 260,
+    topSafeInset: 84,
+    bottomSafeInset: 12,
+  });
+  assert.equal(placement.profile, 'tablet-portrait');
+  assert.equal(placement.arrowDirection, 'up');
+  assert.ok(placement.width <= 380);
+  assert.ok(placement.top >= 280);
 });
 
 

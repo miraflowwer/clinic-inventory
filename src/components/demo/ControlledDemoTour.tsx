@@ -6,10 +6,17 @@ import {
   buildSpotlightSvgPath,
   clampSpotlightRect,
   computeCardPlacement,
+  resolveViewportProfile,
+  spotlightDistance,
   unionSpotlightRects,
   type SpotlightRect,
+  type ViewportProfile,
 } from '../../utils/tourSpotlight';
-import { MOTION_DURATIONS } from '../../utils/motion';
+import {
+  computeTourGlideDuration,
+  easeTourSettle,
+  MOTION_DURATIONS,
+} from '../../utils/motion';
 import { BarcodeScanIcon } from '../icons/ClinicIcons';
 import { CameraScannerModal } from '../receive/CameraScannerModal';
 import { useAnimatedPresence } from '../ui/useAnimatedPresence';
@@ -22,6 +29,7 @@ interface TourStepConfig {
   tab: 'home' | 'receive' | 'shelf';
   selectors: string[];
   mobileSelectors?: string[];
+  landscapeSelectors?: string[];
   fallbackSelector?: string;
   padding?: number;
   mobilePadding?: number;
@@ -50,8 +58,10 @@ const TOUR_STEPS: TourStepConfig[] = [
     tip: 'Outside the demo, tap any row to jump straight to that shelf and adjust its count or alert level.',
     tab: 'home',
     selectors: ['[data-tour="radar-out"]', '[data-tour="radar-low"]'],
+    landscapeSelectors: ['[data-tour="radar-out"]'],
     fallbackSelector: '[data-tour="home-radar"]',
     padding: 6,
+    mobilePadding: 6,
     radius: 18,
     preferSide: 'right',
     mobilePreferSide: 'below',
@@ -88,6 +98,7 @@ const TOUR_STEPS: TourStepConfig[] = [
     tab: 'receive',
     selectors: ['[data-tour="receive-park-btn"]', '[data-tour="receive-receipts"]'],
     mobileSelectors: ['[data-tour="receive-park-btn"]'],
+    landscapeSelectors: ['[data-tour="receive-park-btn"]'],
     fallbackSelector: '[data-tour="receive-park-btn"]',
     padding: 8,
     radius: 16,
@@ -101,6 +112,7 @@ const TOUR_STEPS: TourStepConfig[] = [
     tip: 'Press and hold minus or plus to change larger counts faster, or tap Undo if you mis-tap.',
     tab: 'shelf',
     selectors: ['[data-tour="shelf-filters"]', '[data-tour="shelf-first-item"]'],
+    landscapeSelectors: ['[data-tour="shelf-filters"]'],
     fallbackSelector: '[data-tour="shelf-filters"]',
     padding: 8,
     radius: 18,
@@ -138,6 +150,11 @@ interface ViewportSize {
   height: number;
 }
 
+interface SafeInsets {
+  top: number;
+  bottom: number;
+}
+
 function readViewportSize(): ViewportSize {
   if (typeof window === 'undefined') {
     return { width: 1280, height: 800 };
@@ -149,12 +166,42 @@ function readViewportSize(): ViewportSize {
   };
 }
 
-function getStepTargetConfig(step: TourStepConfig, viewportWidth: number) {
-  const isMobile = viewportWidth < 900;
+function getStepTargetConfig(
+  step: TourStepConfig,
+  profile: ViewportProfile,
+  viewportHeight: number
+) {
+  if (profile === 'landscape-phone') {
+    return {
+      selectors: step.landscapeSelectors ?? step.mobileSelectors ?? step.selectors,
+      padding: Math.min(step.mobilePadding ?? step.padding ?? 6, 6),
+      preferSide: 'auto' as const,
+    };
+  }
+  if (profile === 'portrait-phone') {
+    // On shorter portrait phones, keep multi-element highlights tighter so the card has room
+    const compactHeight = viewportHeight < 700;
+    const selectors =
+      compactHeight && step.landscapeSelectors
+        ? step.landscapeSelectors
+        : step.mobileSelectors ?? step.selectors;
+    return {
+      selectors,
+      padding: step.mobilePadding ?? step.padding ?? 8,
+      preferSide: step.mobilePreferSide ?? step.preferSide ?? 'auto',
+    };
+  }
+  if (profile === 'tablet-portrait') {
+    return {
+      selectors: step.mobileSelectors ?? step.selectors,
+      padding: step.padding ?? 8,
+      preferSide: step.mobilePreferSide ?? step.preferSide ?? 'auto',
+    };
+  }
   return {
-    selectors: isMobile && step.mobileSelectors ? step.mobileSelectors : step.selectors,
-    padding: isMobile && step.mobilePadding !== undefined ? step.mobilePadding : (step.padding ?? 8),
-    preferSide: isMobile && step.mobilePreferSide ? step.mobilePreferSide : (step.preferSide ?? 'auto'),
+    selectors: step.selectors,
+    padding: step.padding ?? 8,
+    preferSide: step.preferSide ?? 'auto',
   };
 }
 
@@ -181,12 +228,15 @@ function findVisibleNodes(selectors: string[], fallback?: string): HTMLElement[]
   return [];
 }
 
-function clipRectToScrollAncestors(node: HTMLElement): SpotlightRect | null {
+function clipRectToScrollAncestors(
+  node: HTMLElement,
+  verticalOffset = 0
+): SpotlightRect | null {
   const box = node.getBoundingClientRect();
   let left = box.left;
-  let top = box.top;
+  let top = box.top - verticalOffset;
   let right = box.right;
-  let bottom = box.bottom;
+  let bottom = box.bottom - verticalOffset;
 
   let parent = node.parentElement;
   while (parent && parent !== document.body) {
@@ -223,10 +273,13 @@ function clipRectToScrollAncestors(node: HTMLElement): SpotlightRect | null {
   return { left, top, width, height };
 }
 
-function measureTargetNodes(nodes: HTMLElement[]): SpotlightRect[] {
+function measureTargetNodes(
+  nodes: HTMLElement[],
+  verticalOffset = 0
+): SpotlightRect[] {
   const rects: SpotlightRect[] = [];
   for (const node of nodes) {
-    const clipped = clipRectToScrollAncestors(node);
+    const clipped = clipRectToScrollAncestors(node, verticalOffset);
     if (clipped) {
       rects.push(clipped);
     }
@@ -234,22 +287,52 @@ function measureTargetNodes(nodes: HTMLElement[]): SpotlightRect[] {
   return rects;
 }
 
-function measureTopSafeInset(viewportWidth: number, viewportHeight: number): number {
+function measureSafeInsets(
+  viewportWidth: number,
+  viewportHeight: number
+): SafeInsets {
   if (typeof document === 'undefined') {
-    return viewportWidth >= 640 ? 96 : 48;
+    return {
+      top: viewportWidth >= 640 ? 96 : 52,
+      bottom: 12,
+    };
   }
+
+  let top = viewportHeight <= 540 ? 52 : 76;
   const strip = document.querySelector('[data-tour-strip="true"]');
   if (strip instanceof HTMLElement) {
     const rect = strip.getBoundingClientRect();
     if (rect.height > 0 && rect.bottom > 0) {
-      return Math.min(Math.round(rect.bottom + 8), Math.round(viewportHeight * 0.35));
+      top = Math.min(Math.round(rect.bottom + 8), Math.round(viewportHeight * 0.35));
     }
   }
-  return viewportHeight <= 520 ? 52 : 76;
+
+  let bottom = 12;
+  const mainNav = document.querySelector('nav[aria-label="Main navigation"]');
+  if (mainNav instanceof HTMLElement) {
+    const navRect = mainNav.getBoundingClientRect();
+    // Only treat Main navigation as a bottom inset when it sits at the bottom (portrait phone)
+    if (navRect.height > 0 && navRect.top > viewportHeight * 0.5) {
+      bottom = Math.min(
+        Math.round(viewportHeight - navRect.top + 8),
+        Math.round(viewportHeight * 0.25)
+      );
+    }
+  }
+
+  return { top, bottom };
 }
 
-function snapTargetsIntoView(nodes: HTMLElement[]) {
-  if (nodes.length === 0) return;
+/**
+ * Smoothly scrolls the first target's scrollable container into view when clipped
+ * and returns the applied vertical scroll delta so the spotlight glides cleanly
+ * straight to the settled destination without a jarring double-jump.
+ */
+function scrollTargetsSmoothlyIntoView(
+  nodes: HTMLElement[],
+  reduceMotion: boolean
+): number {
+  if (nodes.length === 0) return 0;
   const first = nodes[0];
   let parent = first.parentElement;
   while (parent && parent !== document.body) {
@@ -257,17 +340,32 @@ function snapTargetsIntoView(nodes: HTMLElement[]) {
     if (style.overflowY === 'auto' || style.overflowY === 'scroll') {
       const parentRect = parent.getBoundingClientRect();
       const firstRect = first.getBoundingClientRect();
-      if (firstRect.top < parentRect.top || firstRect.bottom > parentRect.bottom) {
-        first.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'auto' });
+      const margin = 10;
+      let deltaY = 0;
+
+      if (firstRect.top < parentRect.top + margin) {
+        deltaY = firstRect.top - (parentRect.top + margin);
+      } else if (firstRect.bottom > parentRect.bottom - margin) {
+        deltaY = firstRect.bottom - (parentRect.bottom - margin);
+      }
+
+      if (Math.abs(deltaY) >= 2) {
+        const maxScroll = Math.max(0, parent.scrollHeight - parent.clientHeight);
+        const nextScrollTop = Math.max(0, Math.min(maxScroll, parent.scrollTop + deltaY));
+        const appliedDelta = nextScrollTop - parent.scrollTop;
+        if (Math.abs(appliedDelta) >= 2) {
+          parent.scrollTo({
+            top: nextScrollTop,
+            behavior: reduceMotion ? 'auto' : 'smooth',
+          });
+          return appliedDelta;
+        }
       }
       break;
     }
     parent = parent.parentElement;
   }
-}
-
-function easeOutCubic(t: number): number {
-  return 1 - Math.pow(1 - t, 3);
+  return 0;
 }
 
 function rectsAlmostEqual(a: SpotlightRect | null, b: SpotlightRect | null): boolean {
@@ -301,21 +399,26 @@ export function ControlledDemoTour() {
   const [viewport, setViewport] = useState<ViewportSize>(readViewportSize);
   const [targetCutout, setTargetCutout] = useState<SpotlightRect | null>(null);
   const [cardHeight, setCardHeight] = useState(256);
-  const [topSafeInset, setTopSafeInset] = useState(64);
+  const [safeInsets, setSafeInsets] = useState<SafeInsets>({ top: 64, bottom: 12 });
   const [copiedDuringStep, setCopiedDuringStep] = useState(false);
-  const [cardReadyForGlide, setCardReadyForGlide] = useState(false);
+  const [cardGlideEnabled, setCardGlideEnabled] = useState(false);
+  const [cardStaggered, setCardStaggered] = useState(false);
+  const [initialMeasured, setInitialMeasured] = useState(false);
 
   const cardRef = useRef<HTMLDivElement | null>(null);
   const svgPathRef = useRef<SVGPathElement | null>(null);
   const ringRef = useRef<HTMLDivElement | null>(null);
   const currentCutoutRef = useRef<SpotlightRect | null>(null);
+  const lastTargetRectRef = useRef<SpotlightRect | null>(null);
   const currentRadiusRef = useRef<number>(18);
   const viewportRef = useRef<ViewportSize>(viewport);
   const cachedStepRef = useRef<number>(demoStep);
+  const initialMeasuredRef = useRef<boolean>(false);
   const glideRafRef = useRef<number | null>(null);
   const followRafRef = useRef<number | null>(null);
   const syncRafRef = useRef<number | null>(null);
   const resizeObserverRef = useRef<ResizeObserver | null>(null);
+  const lastStepScrollAtRef = useRef<number>(0);
 
   if (isDemoActive) {
     cachedStepRef.current = demoStep;
@@ -384,13 +487,14 @@ export function ControlledDemoTour() {
         return;
       }
 
-      const duration = MOTION_DURATIONS.tourGlide;
+      const travelPx = spotlightDistance(from, next);
+      const duration = computeTourGlideDuration(travelPx);
       const startTime = performance.now();
 
       const tick = (now: number) => {
         const elapsed = now - startTime;
         const progress = Math.min(1, elapsed / duration);
-        const eased = easeOutCubic(progress);
+        const eased = easeTourSettle(progress);
 
         const interpolated: SpotlightRect = {
           left: from.left + (next.left - from.left) * eased,
@@ -421,15 +525,19 @@ export function ControlledDemoTour() {
     paintSpotlightDom(currentCutoutRef.current, currentRadiusRef.current, viewportRef.current);
   }, [demoScannerOpen, paintSpotlightDom, presence.shouldRender, activeStepIndex]);
 
-  // Step transition measurement: wait cleanly for tab commit (2 rAFs), snap offscreen target, glide once
+  // Step transition measurement: wait cleanly for tab commit (2 rAFs), scroll smoothly, run Beat 1->2->3
   useEffect(() => {
     if (!presence.shouldRender) {
       cancelGlide();
       currentCutoutRef.current = null;
+      lastTargetRectRef.current = null;
+      initialMeasuredRef.current = false;
+      setInitialMeasured(false);
       setTargetCutout(null);
       setCopiedDuringStep(false);
       setDemoScannerOpen(false);
-      setCardReadyForGlide(false);
+      setCardGlideEnabled(false);
+      setCardStaggered(false);
       return;
     }
     if (!isDemoActive || demoScannerOpen) return;
@@ -438,80 +546,151 @@ export function ControlledDemoTour() {
     const radius = step.radius ?? 18;
     let cancelled = false;
 
-    const runMeasure = (options: { animate: boolean; snapScroll: boolean; allowNull: boolean }) => {
-      if (cancelled) return [];
+    const measureTarget = (smoothScroll: boolean) => {
       const vp = readViewportSize();
+      const profile = resolveViewportProfile(vp.width, vp.height);
+      const nextInsets = measureSafeInsets(vp.width, vp.height);
+      const target = getStepTargetConfig(step, profile, vp.height);
+      const nodes = findVisibleNodes(target.selectors, step.fallbackSelector);
+
+      let projectedOffset = 0;
+      if (smoothScroll && nodes.length > 0) {
+        projectedOffset = scrollTargetsSmoothlyIntoView(nodes, prefersReducedMotion());
+        if (Math.abs(projectedOffset) >= 2) {
+          lastStepScrollAtRef.current = performance.now();
+        }
+      }
+
+      const rects = measureTargetNodes(nodes, projectedOffset);
+      const merged = unionSpotlightRects(rects);
+      const clamped = merged
+        ? clampSpotlightRect(merged, vp.width, vp.height, target.padding)
+        : null;
+
+      return { vp, nextInsets, nodes, clamped };
+    };
+
+    const runMeasure = (options: {
+      animate: boolean;
+      smoothScroll: boolean;
+      allowNull: boolean;
+      skipIfUnchanged?: boolean;
+    }) => {
+      if (cancelled) return [];
+      const { vp, nextInsets, nodes, clamped } = measureTarget(options.smoothScroll);
+
+      if (
+        options.skipIfUnchanged &&
+        clamped &&
+        rectsAlmostEqual(lastTargetRectRef.current, clamped)
+      ) {
+        return nodes;
+      }
+
       viewportRef.current = vp;
       setViewport((prev) =>
         prev.width === vp.width && prev.height === vp.height ? prev : vp
       );
-      const nextSafeInset = measureTopSafeInset(vp.width, vp.height);
-      setTopSafeInset((prev) => (Math.abs(prev - nextSafeInset) > 1 ? nextSafeInset : prev));
+      setSafeInsets((prev) =>
+        Math.abs(prev.top - nextInsets.top) > 1 || Math.abs(prev.bottom - nextInsets.bottom) > 1
+          ? nextInsets
+          : prev
+      );
 
-      const target = getStepTargetConfig(step, vp.width);
-      const nodes = findVisibleNodes(target.selectors, step.fallbackSelector);
-
-      if (options.snapScroll && nodes.length > 0) {
-        snapTargetsIntoView(nodes);
-      }
-
-      const rects = measureTargetNodes(nodes);
-      const merged = unionSpotlightRects(rects);
-      if (!merged) {
+      if (!clamped) {
         if (options.allowNull) {
+          lastTargetRectRef.current = null;
           setTargetCutout((prev) => (prev === null ? prev : null));
           applySpotlight(null, false, radius, vp);
         }
         return nodes;
       }
 
-      const clamped = clampSpotlightRect(merged, vp.width, vp.height, target.padding);
+      lastTargetRectRef.current = clamped;
       setTargetCutout((prev) => (rectsAlmostEqual(prev, clamped) ? prev : clamped));
       applySpotlight(clamped, options.animate, radius, vp);
       return nodes;
     };
 
-    // Wait two frames so React commits any tab change and layout stabilizes before gliding
     const observeTargets = (nodes: HTMLElement[]) => {
       resizeObserverRef.current?.disconnect();
       if (typeof ResizeObserver === 'undefined' || nodes.length === 0) return;
+      let skipInitialObservation = true;
       const observer = new ResizeObserver(() => {
+        // ResizeObserver.observe() always fires once immediately; ignore it so step glides never cancel
+        if (skipInitialObservation) {
+          skipInitialObservation = false;
+          return;
+        }
         if (followRafRef.current !== null) return;
         followRafRef.current = window.requestAnimationFrame(() => {
           followRafRef.current = null;
-          runMeasure({ animate: false, snapScroll: false, allowNull: false });
+          const prevTarget = lastTargetRectRef.current;
+          const { clamped } = measureTarget(false);
+          if (!clamped || rectsAlmostEqual(prevTarget, clamped)) {
+            return;
+          }
+          setCardGlideEnabled(false);
+          setCardStaggered(false);
+          runMeasure({ animate: false, smoothScroll: false, allowNull: false });
         });
       });
       nodes.forEach((node) => observer.observe(node));
       resizeObserverRef.current = observer;
     };
 
+    // Wait two frames so React commits any tab change and layout stabilizes before placing/gliding
+    const isFirstPlacement = !initialMeasuredRef.current;
+    if (!isFirstPlacement) {
+      setCardStaggered(true);
+      setCardGlideEnabled(true);
+    }
     syncRafRef.current = window.requestAnimationFrame(() => {
       syncRafRef.current = window.requestAnimationFrame(() => {
         if (cancelled) return;
-        const nodes = runMeasure({ animate: true, snapScroll: true, allowNull: true });
-        observeTargets(nodes);
-        syncRafRef.current = window.requestAnimationFrame(() => {
-          if (!cancelled) {
-            setCardReadyForGlide(true);
-          }
+        const nodes = runMeasure({
+          animate: !isFirstPlacement,
+          smoothScroll: true,
+          allowNull: true,
         });
+        observeTargets(nodes);
+
+        if (isFirstPlacement) {
+          // Reveal Step 1 already seated at its exact target coordinates (no teleport from fallback)
+          initialMeasuredRef.current = true;
+          setInitialMeasured(true);
+          syncRafRef.current = window.requestAnimationFrame(() => {
+            if (!cancelled) {
+              setCardGlideEnabled(true);
+            }
+          });
+        }
       });
     });
 
-    // Throttled live snap on manual scroll or viewport resize (never restarts a glide timer)
+    // Live snap on manual scroll, viewport resize, or orientation change (never lags or queues glides)
     const scheduleImmediateSnap = (event?: Event) => {
-      if (
-        event?.type === 'scroll' &&
-        event.target instanceof Node &&
-        cardRef.current?.contains(event.target)
-      ) {
-        return;
+      if (event?.type === 'scroll') {
+        if (event.target instanceof Node && cardRef.current?.contains(event.target)) {
+          return;
+        }
+        // Ignore the synthetic smooth-scroll ticks triggered by the step transition itself
+        if (performance.now() - lastStepScrollAtRef.current < 420) {
+          return;
+        }
       }
       if (followRafRef.current !== null) return;
       followRafRef.current = window.requestAnimationFrame(() => {
         followRafRef.current = null;
-        runMeasure({ animate: false, snapScroll: false, allowNull: false });
+        if (event?.type === 'scroll') {
+          const { clamped } = measureTarget(false);
+          if (!clamped || rectsAlmostEqual(lastTargetRectRef.current, clamped)) {
+            return;
+          }
+        }
+        setCardGlideEnabled(false);
+        setCardStaggered(false);
+        runMeasure({ animate: false, smoothScroll: false, allowNull: false });
       });
     };
 
@@ -584,6 +763,7 @@ export function ControlledDemoTour() {
       const clamped = Math.max(0, Math.min(TOUR_STEPS.length - 1, nextIndex));
       if (clamped === demoStep) return;
       setDemoScannerOpen(false);
+      setCardStaggered(true);
       setDemoStep(clamped);
       setActiveTab(TOUR_STEPS[clamped].tab);
     },
@@ -611,6 +791,9 @@ export function ControlledDemoTour() {
 
   if (!presence.shouldRender || typeof document === 'undefined') return null;
 
+  const profile = resolveViewportProfile(viewport.width, viewport.height);
+  const isCompactLandscape = profile === 'landscape-phone';
+
   const initialMaskPath = buildSpotlightSvgPath(
     viewport.width,
     viewport.height,
@@ -618,7 +801,7 @@ export function ControlledDemoTour() {
     cutoutRadius
   );
 
-  const activeTarget = getStepTargetConfig(current, viewport.width);
+  const activeTarget = getStepTargetConfig(current, profile, viewport.height);
 
   const placement = computeCardPlacement({
     cutout: targetCutout,
@@ -626,11 +809,14 @@ export function ControlledDemoTour() {
     viewportHeight: viewport.height,
     cardHeight,
     maxCardWidth: 400,
-    topSafeInset,
+    topSafeInset: safeInsets.top,
+    bottomSafeInset: safeInsets.bottom,
+    viewportProfile: profile,
     preferSide: activeTarget.preferSide,
   });
 
   const ringInitial = currentCutoutRef.current ?? targetCutout;
+  const reduceMotion = prefersReducedMotion();
 
   const tourOverlay = !demoScannerOpen ? (
     <div
@@ -643,25 +829,30 @@ export function ControlledDemoTour() {
         height={viewport.height}
         viewBox={`0 0 ${viewport.width} ${viewport.height}`}
         preserveAspectRatio="none"
-        className="fixed top-0 left-0 w-screen h-[100dvh] pointer-events-none transition-opacity duration-200 ease-out"
-        style={{ opacity: presence.isClosing ? 0 : 1 }}
+        className="fixed top-0 left-0 w-screen h-[100dvh] pointer-events-none"
+        style={{
+          opacity: presence.isClosing || !initialMeasured ? 0 : 1,
+          transitionProperty: 'opacity',
+          transitionDuration: `${presence.isClosing ? MOTION_DURATIONS.tourExit : MOTION_DURATIONS.tourEnter}ms`,
+          transitionTimingFunction: 'cubic-bezier(0.35, 0.1, 0.25, 1)',
+        }}
         aria-hidden="true"
       >
         <path
           ref={svgPathRef}
           d={initialMaskPath}
           fillRule="evenodd"
-          fill="rgba(18, 29, 52, 0.60)"
+          fill="rgba(18, 29, 52, 0.58)"
           style={{ pointerEvents: presence.isClosing ? 'none' : 'auto' }}
         />
       </svg>
 
-      {/* Spotlight highlight ring driven directly via DOM ref */}
-      {!presence.isClosing && (
+      {/* Spotlight highlight ring driven directly via DOM ref (Beat 1: leads step change) */}
+      {!presence.isClosing && initialMeasured && (
         <div
           ref={ringRef}
           aria-hidden="true"
-          className="fixed top-0 left-0 z-[66] pointer-events-none demo-spotlight-ring transition-opacity duration-150 ease-out"
+          className="fixed top-0 left-0 z-[66] pointer-events-none demo-spotlight-ring transition-opacity duration-200 ease-out"
           style={{
             opacity: ringInitial ? 1 : 0,
             transform: ringInitial
@@ -674,24 +865,44 @@ export function ControlledDemoTour() {
         />
       )}
 
-      {/* Persistent tour card positioned via GPU-composited translate3d */}
+      {/* Persistent tour card outer shell: exclusively owns GPU-composited translate3d positioning */}
       <div
         ref={cardRef}
         role="dialog"
         aria-label="Demo guide"
+        aria-hidden={!initialMeasured}
         className={`fixed top-0 left-0 z-[67] tour-card-shell ${
-          presence.isClosing
-            ? 'pointer-events-none animate-tour-card-exit'
-            : 'pointer-events-auto animate-tour-card-pop'
-        }`}
+          !initialMeasured || presence.isClosing
+            ? 'pointer-events-none'
+            : 'pointer-events-auto'
+        } ${!initialMeasured ? 'invisible opacity-0' : ''}`}
         style={{
           width: `${placement.width}px`,
           transform: `translate3d(${placement.left}px, ${placement.top}px, 0)`,
-          transitionProperty: cardReadyForGlide ? 'transform' : 'none',
-          transitionDuration: `${MOTION_DURATIONS.tourCardMove}ms`,
-          transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          transitionProperty:
+            initialMeasured && cardGlideEnabled && !reduceMotion ? 'transform' : 'none',
+          transitionDuration:
+            initialMeasured && cardGlideEnabled && !reduceMotion
+              ? `${MOTION_DURATIONS.tourCardMove}ms`
+              : '0ms',
+          transitionDelay:
+            initialMeasured && cardGlideEnabled && cardStaggered && !reduceMotion
+              ? `${MOTION_DURATIONS.tourCardDelay}ms`
+              : '0ms',
+          transitionTimingFunction: 'cubic-bezier(0.35, 0.1, 0.25, 1)',
         }}
       >
+        {/* Inner animation wrapper: animates opacity/scale in place without ever overriding outer translate3d */}
+        <div
+          key={initialMeasured ? (presence.isClosing ? 'closing' : 'open') : 'measuring'}
+          className={`relative ${
+            !initialMeasured
+              ? ''
+              : presence.isClosing
+                ? 'animate-tour-card-exit'
+                : 'animate-tour-card-pop'
+          }`}
+        >
         {placement.arrowDirection === 'up' && (
           <svg
             aria-hidden="true"
@@ -766,8 +977,13 @@ export function ControlledDemoTour() {
         )}
 
         <div
-          className="relative rounded-2xl border-2 p-4 xshort:p-3 shadow-2xl space-y-3 xshort:space-y-2 max-h-[calc(100dvh-24px)] overflow-y-auto overscroll-contain"
+          className={`relative rounded-2xl border-2 shadow-2xl overflow-y-auto overscroll-contain ${
+            isCompactLandscape
+              ? 'p-3 space-y-2'
+              : 'p-4 xshort:p-3 space-y-3 xshort:space-y-2'
+          }`}
           style={{
+            maxHeight: `${placement.maxHeight}px`,
             backgroundColor: 'var(--bg-surface)',
             borderColor: 'var(--accent-primary)',
             boxShadow: '0 18px 40px rgba(18, 29, 52, 0.28)',
@@ -793,7 +1009,9 @@ export function ControlledDemoTour() {
                 className="animate-tour-copy-reveal"
               >
                 <h2
-                  className="type-heading xshort:text-[16px] font-extrabold mt-0.5 leading-snug"
+                  className={`font-extrabold mt-0.5 leading-snug ${
+                    isCompactLandscape ? 'text-[16px]' : 'type-heading xshort:text-[16px]'
+                  }`}
                   style={{ color: 'var(--text-primary)' }}
                 >
                   {current.title}
@@ -811,20 +1029,30 @@ export function ControlledDemoTour() {
             </button>
           </div>
 
-          {/* Step copy block (subtle reveal on step switch without remounting card shell) */}
+          {/* Step copy block (Beat 3: softens in as the card glides into place) */}
           <div
             key={`body-${activeStepIndex}`}
-            className="space-y-2.5 xshort:space-y-1.5 animate-tour-copy-reveal"
+            className={`animate-tour-copy-reveal ${
+              isCompactLandscape ? 'space-y-1.5' : 'space-y-2.5 xshort:space-y-1.5'
+            }`}
           >
             <p
-              className="text-[15px] leading-[1.55] xshort:text-[13.5px] xshort:leading-snug"
+              className={
+                isCompactLandscape
+                  ? 'text-[13.5px] leading-snug'
+                  : 'text-[15px] leading-[1.55] xshort:text-[13.5px] xshort:leading-snug'
+              }
               style={{ color: 'var(--text-muted)' }}
             >
               {current.body}
             </p>
 
             <div
-              className="px-3 py-2 xshort:px-2.5 xshort:py-1.5 rounded-xl border text-[13.5px] xshort:text-[12.5px] leading-snug"
+              className={`rounded-xl border leading-snug ${
+                isCompactLandscape
+                  ? 'px-2.5 py-1.5 text-[12.5px]'
+                  : 'px-3 py-2 xshort:px-2.5 xshort:py-1.5 text-[13.5px] xshort:text-[12.5px]'
+              }`}
               style={{
                 backgroundColor: 'var(--bg-surface-subtle)',
                 borderColor: 'var(--border-hairline)',
@@ -852,7 +1080,9 @@ export function ControlledDemoTour() {
               <button
                 type="button"
                 onClick={() => setDemoScannerOpen(true)}
-                className="w-full min-h-[44px] xshort:min-h-[38px] px-4 rounded-xl border font-semibold type-sm flex items-center justify-center gap-2 clinic-transition-press cursor-pointer whitespace-nowrap"
+                className={`w-full px-4 rounded-xl border font-semibold type-sm flex items-center justify-center gap-2 clinic-transition-press cursor-pointer whitespace-nowrap ${
+                  isCompactLandscape ? 'min-h-[40px]' : 'min-h-[44px] xshort:min-h-[40px]'
+                }`}
                 style={{
                   backgroundColor: 'var(--status-low-tint)',
                   borderColor: 'var(--accent-primary)',
@@ -950,6 +1180,7 @@ export function ControlledDemoTour() {
               </button>
             </div>
           </div>
+        </div>
         </div>
       </div>
     </div>
