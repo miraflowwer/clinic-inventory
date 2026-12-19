@@ -67,11 +67,12 @@ export function AppShell({
     showDemoOffer && !isDemoActive,
     MOTION_DURATIONS.dropdownExit
   );
-  const demoStripPresence = useAnimatedPresence(isDemoActive, MOTION_DURATIONS.dropdownExit);
+  const demoStripPresence = useAnimatedPresence(isDemoActive, MOTION_DURATIONS.tourExit);
 
   const { outOfStock, runningLow } = getRestockBuckets(items);
   const attentionCount = outOfStock.length + runningLow.length + pendingReceipts.length;
-  const highlightWatchDemo = isDemoActive && demoStep === 6;
+  const highlightSettings = isDemoActive && demoStep === 6;
+  const highlightWatchDemo = isDemoActive && demoStep === 7;
 
   // On wide tablet/desktop screens (>= 900px), left column is always Restock radar.
   // Right column displays Receive or Shelf check (defaults to Receive when Home is selected).
@@ -167,12 +168,19 @@ export function AppShell({
 
             <button
               type="button"
+              data-tour="settings-btn"
               onClick={() => setSettingsOpen(true)}
               aria-label="Settings"
-              className="min-w-[38px] min-h-[38px] px-2.5 rounded-lg border text-[13px] font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 clinic-transition-press clinic-icon-spin cursor-pointer"
+              className={`min-w-[38px] min-h-[38px] px-2.5 rounded-lg border text-[13px] font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 clinic-transition-press clinic-icon-spin cursor-pointer ${
+                highlightSettings ? 'demo-target-pulse' : ''
+              }`}
               style={{
-                backgroundColor: 'var(--bg-surface)',
-                borderColor: 'var(--border-hairline)',
+                backgroundColor: highlightSettings
+                  ? 'var(--status-low-tint)'
+                  : 'var(--bg-surface)',
+                borderColor: highlightSettings
+                  ? 'var(--accent-primary)'
+                  : 'var(--border-hairline)',
                 color: 'var(--text-primary)',
               }}
             >
@@ -229,7 +237,7 @@ export function AppShell({
         <div
           data-tour-strip="true"
           className={`order-3 px-4 py-1.5 xshort:py-1 text-center border-b shrink-0 relative z-50 ${
-            demoStripPresence.isClosing ? 'animate-slide-up-exit' : 'animate-slide-down'
+            demoStripPresence.isClosing ? 'opacity-0 transition-opacity duration-150' : 'animate-tour-strip-in'
           }`}
           style={{
             backgroundColor: 'var(--accent-secondary)',
@@ -502,12 +510,19 @@ export function AppShell({
 
             <button
               type="button"
+              data-tour="settings-btn"
               onClick={() => setSettingsOpen(true)}
               aria-label="Settings"
-              className="min-h-[40px] xshort:min-h-[38px] px-2.5 sm:px-3 md:px-4 rounded-xl border type-sm font-semibold flex items-center gap-1.5 md:gap-2 whitespace-nowrap shrink-0 clinic-transition-press clinic-icon-spin cursor-pointer"
+              className={`min-h-[40px] xshort:min-h-[38px] px-2.5 sm:px-3 md:px-4 rounded-xl border type-sm font-semibold flex items-center gap-1.5 md:gap-2 whitespace-nowrap shrink-0 clinic-transition-press clinic-icon-spin cursor-pointer ${
+                highlightSettings ? 'demo-target-pulse' : ''
+              }`}
               style={{
-                backgroundColor: 'var(--bg-surface)',
-                borderColor: 'var(--border-hairline)',
+                backgroundColor: highlightSettings
+                  ? 'var(--status-low-tint)'
+                  : 'var(--bg-surface)',
+                borderColor: highlightSettings
+                  ? 'var(--accent-primary)'
+                  : 'var(--border-hairline)',
                 color: 'var(--text-primary)',
               }}
             >

@@ -159,7 +159,7 @@ export function PreviewInfoModal() {
         </div>
 
         {/* Scrollable Body */}
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain clinic-scroll-fade px-5 py-4 xshort:px-4 xshort:py-3 space-y-4">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 py-4 pb-6 xshort:px-4 xshort:py-3 space-y-4">
           {activeTab === 'about' && (
             <>
               <section className="space-y-2">

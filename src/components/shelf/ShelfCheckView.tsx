@@ -325,8 +325,14 @@ export function ShelfCheckView() {
             filteredSections.map(({ section, items: sectionItems }, sectionIdx) => (
               <div key={section.id} data-tour={sectionIdx === 0 ? 'shelf-first-group' : undefined}>
                 <div
-                  className="flex items-baseline justify-between mb-1.5 animate-slide-down"
-                  style={{ animationDelay: `${Math.min(sectionIdx * 90, 270)}ms` }}
+                  className={`flex items-baseline justify-between mb-1.5 ${
+                    isDemoActive ? '' : 'animate-slide-down'
+                  }`}
+                  style={{
+                    animationDelay: isDemoActive
+                      ? undefined
+                      : `${Math.min(sectionIdx * 90, 270)}ms`,
+                  }}
                 >
                   <h2
                     className="type-heading font-extrabold"
@@ -372,11 +378,16 @@ export function ShelfCheckView() {
                             rowRefs.current.delete(item.id);
                           }
                         }}
-                        className={`py-2.5 short:py-2 xshort:py-1.5 px-1.5 sm:px-2 flex items-center justify-between gap-2 clinic-transition-colors animate-row-enter ${
+                        className={`py-2.5 short:py-2 xshort:py-1.5 px-1.5 sm:px-2 flex items-center justify-between gap-2 clinic-transition-colors ${
+                          isDemoActive ? '' : 'animate-row-enter'
+                        } ${
                           isHighlighted ? 'animate-shelf-flash' : bumpClass
                         }`}
                         style={{
-                          animationDelay: isBumping ? '0ms' : `${Math.min(itemIdx * 72, 540)}ms`,
+                          animationDelay:
+                            isBumping || isDemoActive
+                              ? '0ms'
+                              : `${Math.min(itemIdx * 72, 540)}ms`,
                           backgroundColor: isHighlighted
                             ? 'var(--status-low-tint)'
                             : updatedToday

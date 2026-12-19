@@ -157,22 +157,9 @@
   box-shadow: 0 2px 10px rgba(27, 42, 74, 0.045);
 }
 
-/* Soft bottom scroll fade cue inside sheets */
+/* Clean scroll area (no sticky fade overlay over bottom text) */
 .clinic-scroll-fade {
   position: relative;
-}
-
-.clinic-scroll-fade::after {
-  content: '';
-  position: sticky;
-  display: block;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: 16px;
-  margin-top: -16px;
-  pointer-events: none;
-  background: linear-gradient(to top, rgba(255, 253, 248, 0.72) 0%, rgba(255, 253, 248, 0) 100%);
 }
 
 /* Explicit property transitions (never transition: all) */
@@ -621,6 +608,49 @@
   overflow: hidden;
   animation: bannerCollapseOut var(--dur-med) var(--ease-clinic) forwards;
   pointer-events: none;
+}
+
+/* Fast, symmetrical accordion open/close for Restock radar buckets */
+.radar-accordion {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 180ms var(--ease-exit);
+}
+
+.radar-accordion[data-open='true'] {
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 220ms var(--ease-clinic);
+}
+
+.radar-accordion-inner {
+  overflow: hidden;
+  min-height: 0;
+  opacity: 0;
+  transform: translate3d(0, -8px, 0);
+  transition: opacity 150ms var(--ease-exit), transform 180ms var(--ease-exit);
+}
+
+.radar-accordion[data-open='true'] .radar-accordion-inner {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition: opacity 190ms var(--ease-clinic), transform 220ms var(--ease-clinic);
+}
+
+.radar-chevron {
+  transition: transform 200ms var(--ease-clinic);
+  transform: rotate(0deg);
+}
+
+.radar-chevron[data-open='true'] {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .radar-accordion,
+  .radar-accordion-inner,
+  .radar-chevron {
+    transition: none !important;
+  }
 }
 
 /* Pop-in and exit for cards, inline confirm dialogs (tactile stamp & shutter — zero fade) */
@@ -1092,7 +1122,29 @@
   clip-path: circle(150% at 50% 50%);
 }
 
-/* Guided demo tour animations (iris wipe & stamp — zero fade) */
+/* Guided demo tour animations (compositor-only, calm & zero jitter) */
+@keyframes tourCopyReveal {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes tourStripIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
 .animate-tour-backdrop-fade {
   animation: backdropIrisIn 220ms var(--ease-clinic) backwards;
 }
@@ -1103,7 +1155,7 @@
 }
 
 .animate-tour-card-pop {
-  animation: cardStampIn 220ms var(--ease-spring) backwards;
+  animation: cardStampIn 200ms var(--ease-clinic) backwards;
 }
 
 .animate-tour-card-exit {
@@ -1111,99 +1163,127 @@
   pointer-events: none;
 }
 
+.animate-tour-copy-reveal {
+  animation: tourCopyReveal 160ms var(--ease-clinic) both;
+}
+
+.animate-tour-strip-in {
+  animation: tourStripIn 160ms var(--ease-clinic) both;
+}
+
 .animate-tour-check-pop {
   animation: checkStampPop 200ms var(--ease-spring) backwards;
 }
 
+.tour-card-shell {
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+}
+
 .tour-dot-transition {
-  transition-property: width, background-color;
+  transition-property: width, background-color, transform;
   transition-duration: 180ms;
   transition-timing-function: var(--ease-clinic);
 }
 
-/* Guided demo tour spotlight beacon ring (pure shadow pulse — zero opacity fade) */
+/* Guided demo tour spotlight beacon ring (calm, steady amber halo) */
 @keyframes demoSpotlightRing {
-  0% {
-    box-shadow: 0 0 0 3px #F2B441, 0 0 0 6px rgba(242, 180, 65, 0.42), 0 0 24px rgba(242, 180, 65, 0.25);
+  0%, 100% {
+    box-shadow: 0 0 0 3px #F2B441, 0 0 0 6px rgba(242, 180, 65, 0.34), 0 0 20px rgba(242, 180, 65, 0.18);
   }
   50% {
-    box-shadow: 0 0 0 3.5px #F2B441, 0 0 0 12px rgba(242, 180, 65, 0.12), 0 0 32px rgba(242, 180, 65, 0.36);
-  }
-  100% {
-    box-shadow: 0 0 0 3px #F2B441, 0 0 0 6px rgba(242, 180, 65, 0.42), 0 0 24px rgba(242, 180, 65, 0.25);
+    box-shadow: 0 0 0 3px #F2B441, 0 0 0 10px rgba(242, 180, 65, 0.10), 0 0 26px rgba(242, 180, 65, 0.28);
   }
 }
 
 .demo-spotlight-ring {
-  animation: demoSpotlightRing 800ms ease-in-out infinite;
+  animation: demoSpotlightRing 1600ms ease-in-out infinite;
   will-change: transform;
 }
 
-/* Gentle bounce for demo inline hint ring inside the spotlighted area */
+/* Gentle inline highlight ring inside the spotlighted control */
 @keyframes demoTargetPulse {
   0%, 100% {
-    box-shadow: 0 0 0 2px rgba(242, 180, 65, 0.9), 0 0 0 5px rgba(242, 180, 65, 0.22);
+    box-shadow: 0 0 0 2px rgba(242, 180, 65, 0.85), 0 0 0 4px rgba(242, 180, 65, 0.18);
   }
   50% {
-    box-shadow: 0 0 0 3px rgba(242, 180, 65, 1), 0 0 0 9px rgba(242, 180, 65, 0.08);
+    box-shadow: 0 0 0 2.5px rgba(242, 180, 65, 1), 0 0 0 7px rgba(242, 180, 65, 0.06);
   }
 }
 
 .demo-target-pulse {
-  animation: demoTargetPulse 650ms ease-in-out infinite;
+  animation: demoTargetPulse 1400ms ease-in-out infinite;
 }
 
-/* Directional pointer nudges aimed straight toward the highlighted target */
+/* Directional pointer nudges aimed toward the highlighted target */
 @keyframes arrowBobUp {
   0%, 100% {
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
   }
   50% {
-    transform: translateY(-5px);
+    transform: translate3d(0, -4px, 0);
   }
 }
 
 @keyframes arrowBobDown {
   0%, 100% {
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
   }
   50% {
-    transform: translateY(5px);
+    transform: translate3d(0, 4px, 0);
   }
 }
 
 @keyframes arrowBobLeft {
   0%, 100% {
-    transform: translateX(0);
+    transform: translate3d(0, 0, 0);
   }
   50% {
-    transform: translateX(-5px);
+    transform: translate3d(-4px, 0, 0);
   }
 }
 
 @keyframes arrowBobRight {
   0%, 100% {
-    transform: translateX(0);
+    transform: translate3d(0, 0, 0);
   }
   50% {
-    transform: translateX(5px);
+    transform: translate3d(4px, 0, 0);
   }
 }
 
 .demo-arrow-up {
-  animation: arrowBobUp 525ms ease-in-out infinite;
+  animation: arrowBobUp 900ms ease-in-out infinite;
 }
 
 .demo-arrow-down {
-  animation: arrowBobDown 525ms ease-in-out infinite;
+  animation: arrowBobDown 900ms ease-in-out infinite;
 }
 
 .demo-arrow-left {
-  animation: arrowBobLeft 525ms ease-in-out infinite;
+  animation: arrowBobLeft 900ms ease-in-out infinite;
 }
 
 .demo-arrow-right {
-  animation: arrowBobRight 525ms ease-in-out infinite;
+  animation: arrowBobRight 900ms ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .demo-spotlight-ring,
+  .demo-target-pulse,
+  .demo-arrow-up,
+  .demo-arrow-down,
+  .demo-arrow-left,
+  .demo-arrow-right,
+  .animate-tour-copy-reveal,
+  .animate-tour-card-pop,
+  .animate-tour-strip-in {
+    animation: none !important;
+  }
+  .tour-card-shell,
+  .tour-dot-transition {
+    transition: none !important;
+  }
 }
 
 /* Gentle clinic emblem hover / entrance nod */
@@ -1235,12 +1315,6 @@
 @media (max-height: 500px) {
   .pb-safe {
     padding-bottom: max(0.25rem, env(safe-area-inset-bottom));
-  }
-}
-
-@media (max-height: 380px) {
-  .clinic-scroll-fade::after {
-    display: none;
   }
 }
 

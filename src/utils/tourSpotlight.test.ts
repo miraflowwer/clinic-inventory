@@ -139,4 +139,21 @@ test('computeCardPlacement clamps card inside short landscape viewport even in t
   assert.ok(placement.top + 220 <= 375 - 12);
 });
 
+test('computeCardPlacement keeps fuller 8-step caption card onscreen on 375x667 mobile', () => {
+  const placement = computeCardPlacement({
+    cutout: { left: 16, top: 96, width: 343, height: 140 },
+    viewportWidth: 375,
+    viewportHeight: 667,
+    cardHeight: 320,
+    maxCardWidth: 400,
+    topSafeInset: 48,
+    preferSide: 'below',
+  });
+  assert.equal(placement.arrowDirection, 'up');
+  assert.ok(placement.left >= 12);
+  assert.ok(placement.left + placement.width <= 375 - 12);
+  assert.ok(placement.top >= 48);
+  assert.ok(placement.top + 320 <= 667 - 12);
+});
+
 
