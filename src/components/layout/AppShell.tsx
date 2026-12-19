@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Play, RotateCcw, Settings, X } from 'lucide-react';
+import { Github, Play, RotateCcw, Settings, X } from 'lucide-react';
 import {
   useClinicActions,
   useClinicData,
@@ -110,7 +110,7 @@ export function AppShell({
             >
               ·
             </span>
-            <nav aria-label="Demo information" className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <nav aria-label="Demo information" className="flex items-center gap-1 min-[420px]:gap-2 sm:gap-3 shrink-0">
               <button
                 type="button"
                 onClick={() => setInfoModalTab('about')}
@@ -143,6 +143,15 @@ export function AppShell({
               >
                 Contact
               </button>
+              <a
+                href="https://github.com/miraflowwer/clinic-inventory"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Clinic inventory on GitHub"
+                className="inline-flex size-9 items-center justify-center rounded-lg hover:opacity-75"
+              >
+                <Github size={20} aria-hidden="true" />
+              </a>
             </nav>
           </div>
 
@@ -167,7 +176,7 @@ export function AppShell({
               }}
             >
               <Play className="w-3.5 h-3.5 fill-current shrink-0 icon-play" />
-              <span>Demo</span>
+              <span className="hidden min-[360px]:inline">Demo</span>
             </button>
 
             <button
@@ -189,7 +198,7 @@ export function AppShell({
               }}
             >
               <Settings className="w-4 h-4 shrink-0 icon-gear" />
-              <span className="hidden min-[380px]:inline">Settings</span>
+              <span className="hidden min-[450px]:inline">Settings</span>
             </button>
           </div>
         </div>

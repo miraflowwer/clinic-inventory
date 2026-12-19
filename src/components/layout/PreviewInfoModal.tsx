@@ -225,18 +225,18 @@ export function PreviewInfoModal() {
           {activeTab === 'faq' && (
             <div className="space-y-4">
               {FAQ_ITEMS.map((item, idx) => (
-                <section
+                <details
                   key={item.q}
                   className={idx > 0 ? 'pt-3.5 border-t space-y-1.5' : 'space-y-1.5'}
                   style={idx > 0 ? { borderColor: 'var(--border-hairline)' } : undefined}
                 >
-                  <h3 className="type-sm font-bold" style={{ color: 'var(--text-primary)' }}>
+                  <summary className="type-sm font-bold cursor-pointer" style={{ color: 'var(--text-primary)' }}>
                     {item.q}
-                  </h3>
+                  </summary>
                   <p className="type-sm leading-relaxed" style={{ color: 'var(--text-muted)' }}>
                     {item.a}
                   </p>
-                </section>
+                </details>
               ))}
             </div>
           )}
