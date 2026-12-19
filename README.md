@@ -20,8 +20,8 @@
 </p>
 
 <p align="center">
-  <a href="#design-and-architecture"><img src="https://img.shields.io/badge/Storage-Offline_PWA-1F4E8C?style=flat-square" alt="Offline PWA" /></a>
-  <a href="#run-locally"><img src="https://img.shields.io/badge/Camera_%26_tour_tests-17_Passing-246B47?style=flat-square" alt="Camera and tour tests, 17 passing" /></a>
+  <a href="https://github.com/miraflowwer/clinic-inventory/releases/latest"><img src="https://img.shields.io/github/v/release/miraflowwer/clinic-inventory?style=flat-square&amp;color=1F4E8C" alt="Latest release" /></a>
+  <a href="https://github.com/miraflowwer/clinic-inventory/actions/workflows/pages.yml"><img src="https://img.shields.io/github/actions/workflow/status/miraflowwer/clinic-inventory/pages.yml?branch=main&amp;style=flat-square&amp;label=deployment" alt="GitHub Pages deployment status on main" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-1B2A4A?style=flat-square" alt="Apache 2.0 License" /></a>
 </p>
 
