@@ -4,6 +4,7 @@
  */
 
 import { lazy, Suspense } from 'react';
+import { useAnimatedPresence } from './components/ui/useAnimatedPresence';
 import { AppShell } from './components/layout/AppShell';
 import { ClinicProvider, useClinicUI } from './context/ClinicContext';
 import { useAdaptiveMotion } from './hooks/useAdaptiveMotion';
@@ -34,6 +35,8 @@ function ClinicAppContent() {
     isPreviewInfoOpen,
   } = useClinicUI();
 
+  const preview = useAnimatedPresence(isPreviewInfoOpen);
+
   if (isLocked) {
     return (
       <Suspense fallback={null}>
@@ -48,7 +51,7 @@ function ClinicAppContent() {
         {isWaitingQueueOpen && <WaitingQueueDrawer />}
         {isDemoActive && <ControlledDemoTour />}
         {isSettingsOpen && <SettingsSheet />}
-        {isPreviewInfoOpen && <PreviewInfoModal />}
+        {preview.shouldRender && <PreviewInfoModal isClosing={preview.isClosing} />}
       </Suspense>
     </AppShell>
   );

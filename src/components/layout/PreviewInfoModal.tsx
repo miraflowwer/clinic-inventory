@@ -3,9 +3,7 @@ import { createPortal } from 'react-dom';
 import { Check, Copy, Mail, X } from 'lucide-react';
 import { useClinic } from '../../context/ClinicContext';
 import type { InfoModalTab } from '../../types/inventory';
-import { MOTION_DURATIONS } from '../../utils/motion';
 import { SlidingSegmentIndicator } from '../ui/SlidingSegmentIndicator';
-import { useAnimatedPresence } from '../ui/useAnimatedPresence';
 
 const CONTACT_EMAIL = 'devflowwer@gmail.com';
 
@@ -39,11 +37,9 @@ const FAQ_ITEMS: { q: string; a: string }[] = [
   },
 ];
 
-export function PreviewInfoModal() {
+export function PreviewInfoModal({ isClosing }: { isClosing: boolean }) {
   const { infoModalTab, setInfoModalTab } = useClinic();
   const [copiedEmail, setCopiedEmail] = useState(false);
-  const isOpen = infoModalTab !== null;
-  const presence = useAnimatedPresence(isOpen, MOTION_DURATIONS.sheetExit);
   const tabRef = useRef<HTMLDivElement | null>(null);
   const lastTabRef = useRef<InfoModalTab>('about');
 
@@ -53,7 +49,7 @@ export function PreviewInfoModal() {
   const activeTab: InfoModalTab = infoModalTab ?? lastTabRef.current;
   const activeIndex = INFO_TABS.findIndex((t) => t.id === activeTab);
 
-  if (!presence.shouldRender || typeof document === 'undefined') return null;
+  if (typeof document === 'undefined') return null;
 
   const titleByTab: Record<InfoModalTab, string> = {
     about: 'About this demo',
@@ -82,7 +78,7 @@ export function PreviewInfoModal() {
   return createPortal(
     <div
       className={`fixed inset-0 z-[75] flex items-end sm:items-stretch wide-short:items-stretch justify-center sm:justify-end wide-short:justify-end p-0 overflow-hidden ${
-        presence.isClosing ? 'animate-backdrop-dim-out' : 'animate-backdrop-dim-in'
+        isClosing ? 'animate-backdrop-dim-out' : 'animate-backdrop-dim-in'
       }`}
       role="dialog"
       aria-modal="true"
@@ -91,7 +87,7 @@ export function PreviewInfoModal() {
     >
       <div
         className={`w-full sm:max-w-[460px] wide-short:max-w-[440px] max-h-[90%] sm:h-full sm:max-h-full wide-short:h-full wide-short:max-h-full flex flex-col rounded-t-3xl sm:rounded-none sm:rounded-l-2xl wide-short:rounded-none wide-short:rounded-l-2xl border-t sm:border-t-0 sm:border-l wide-short:border-t-0 wide-short:border-l shadow-2xl overflow-hidden ${
-          presence.isClosing ? 'animate-settings-exit' : 'animate-settings-enter'
+          isClosing ? 'animate-settings-exit' : 'animate-settings-enter'
         }`}
         style={{
           backgroundColor: 'var(--bg-surface)',
