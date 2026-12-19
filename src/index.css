@@ -64,16 +64,50 @@
     text-size-adjust: 100%;
   }
 
-  body,
+  body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+    position: relative;
+    background-color: var(--bg-page);
+    color: var(--text-primary);
+    /* Subtle 3% warm stationery grain */
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.032'/%3E%3C/svg%3E");
+  }
+
+  /* Lightweight GPU-accelerated diagonally scrolling Rod of Asclepius pastel backdrop */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: -136px;
+    z-index: 0;
+    pointer-events: none;
+    background-color: #DCECEB;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='136' height='136' viewBox='0 0 136 136'%3E%3Cg transform='translate(34,34)' fill='none' stroke='%234A8B92' stroke-opacity='0.34' stroke-linecap='round' stroke-linejoin='round'%3E%3Cline x1='0' y1='-19' x2='0' y2='21' stroke-width='2.4'/%3E%3Ccircle cx='0' cy='-21' r='2.4' fill='%234A8B92' fill-opacity='0.34' stroke='none'/%3E%3Cpath d='M-5 -14 C-11 -11, 10 -8, 10 -3 C10 2, -9 3, -9 8 C-9 13, 6 13, 6 17 C6 19, 1 20, 0 21' stroke-width='2'/%3E%3Ccircle cx='-5.5' cy='-14.5' r='1.8' fill='%234A8B92' fill-opacity='0.38' stroke='none'/%3E%3C/g%3E%3Cg transform='translate(102,102)' fill='none' stroke='%234A8B92' stroke-opacity='0.34' stroke-linecap='round' stroke-linejoin='round'%3E%3Cline x1='0' y1='-19' x2='0' y2='21' stroke-width='2.4'/%3E%3Ccircle cx='0' cy='-21' r='2.4' fill='%234A8B92' fill-opacity='0.34' stroke='none'/%3E%3Cpath d='M-5 -14 C-11 -11, 10 -8, 10 -3 C10 2, -9 3, -9 8 C-9 13, 6 13, 6 17 C6 19, 1 20, 0 21' stroke-width='2'/%3E%3Ccircle cx='-5.5' cy='-14.5' r='1.8' fill='%234A8B92' fill-opacity='0.38' stroke='none'/%3E%3C/g%3E%3Ccircle cx='102' cy='34' r='2.5' fill='%237E9EB8' fill-opacity='0.28'/%3E%3Ccircle cx='34' cy='102' r='2.5' fill='%237E9EB8' fill-opacity='0.28'/%3E%3Ccircle cx='68' cy='68' r='1.8' fill='%234A8B92' fill-opacity='0.22'/%3E%3C/svg%3E");
+    background-size: 136px 136px;
+    will-change: transform;
+    animation: clinicBgScroll 18s linear infinite;
+  }
+
   #root {
     margin: 0;
     height: 100%;
     overflow: hidden;
     overscroll-behavior: none;
-    background-color: var(--bg-page);
+    position: relative;
+    z-index: 1;
+    background-color: transparent;
     color: var(--text-primary);
-    /* Subtle 3% warm stationery grain */
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.032'/%3E%3C/svg%3E");
+  }
+
+  @keyframes clinicBgScroll {
+    0% {
+      transform: translate3d(0, 0, 0);
+    }
+    100% {
+      transform: translate3d(136px, 136px, 0);
+    }
   }
 
   h1, h2, h3, .font-display {
@@ -149,7 +183,7 @@
 }
 
 .clinic-transition-press {
-  transition-property: transform, background-color, border-color, color, opacity, box-shadow;
+  transition-property: transform, background-color, border-color, color, box-shadow;
   transition-duration: var(--dur-fast);
   transition-timing-function: var(--ease-clinic);
   -webkit-tap-highlight-color: transparent;
@@ -168,7 +202,7 @@
 .clinic-stepper-btn {
   position: relative;
   overflow: hidden;
-  transition-property: transform, background-color, border-color, color, box-shadow, opacity;
+  transition-property: transform, background-color, border-color, color, box-shadow;
   transition-duration: var(--dur-fast);
   transition-timing-function: var(--ease-spring);
   -webkit-tap-highlight-color: transparent;
@@ -180,9 +214,9 @@
   inset: 0;
   border-radius: inherit;
   background: radial-gradient(circle at center, rgba(242, 180, 65, 0.34) 0%, rgba(242, 180, 65, 0) 72%);
-  opacity: 0;
+  clip-path: circle(0% at 50% 50%);
   transform: scale(0.45);
-  transition-property: opacity, transform;
+  transition-property: clip-path, transform;
   transition-duration: var(--dur-med);
   transition-timing-function: var(--ease-soft);
   pointer-events: none;
@@ -203,7 +237,7 @@
 }
 
 .clinic-stepper-btn[data-holding="true"]:not(:disabled)::after {
-  opacity: 1;
+  clip-path: circle(78% at 50% 50%);
   transform: scale(1.25);
   transition-duration: var(--dur-hold);
 }
@@ -237,7 +271,7 @@
 
 /* Tactile primary CTA glow/lift */
 .clinic-cta {
-  transition-property: transform, background-color, color, box-shadow, opacity;
+  transition-property: transform, background-color, color, box-shadow;
   transition-duration: var(--dur-fast);
   transition-timing-function: var(--ease-spring);
   box-shadow: 0 2px 0 rgba(27, 42, 74, 0.12), 0 4px 12px rgba(242, 180, 65, 0.2);
@@ -256,7 +290,7 @@
 }
 
 .clinic-transition-sheet {
-  transition-property: transform, opacity;
+  transition-property: transform, clip-path;
   transition-duration: var(--dur-med);
   transition-timing-function: var(--ease-clinic);
 }
@@ -441,81 +475,43 @@
   }
 }
 
-/* View / tab panel entrance */
-@keyframes viewEnter {
-  0% {
-    opacity: 0;
-    transform: translateY(16px) scale(0.986);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@keyframes viewSlideForward {
-  0% {
-    opacity: 0;
-    transform: translate3d(26px, 4px, 0) scale(0.99);
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-}
-
-@keyframes viewSlideBack {
-  0% {
-    opacity: 0;
-    transform: translate3d(-26px, 4px, 0) scale(0.99);
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-}
-
-.animate-view-enter {
-  animation: viewEnter 1380ms var(--ease-soft) backwards;
-}
-
-.animate-view-forward {
-  animation: viewSlideForward 1380ms var(--ease-soft) backwards;
-}
-
+/* Main view / component container boxes remain strictly stationary */
+.animate-view-enter,
+.animate-view-forward,
 .animate-view-back {
-  animation: viewSlideBack 1380ms var(--ease-soft) backwards;
+  animation: none;
+  transform: none;
 }
 
-/* Staggered list item entrance & exit */
-@keyframes rowEnter {
+/* Staggered list item entrance & exit (crisp ledger wipe — zero fade) */
+@keyframes rowWipeIn {
   0% {
-    opacity: 0;
-    transform: translateY(12px);
+    clip-path: inset(0 0 100% 0 round 8px);
+    transform: translateY(8px);
   }
   100% {
-    opacity: 1;
+    clip-path: inset(0 0 0 0 round 8px);
     transform: translateY(0);
   }
 }
 
-@keyframes rowExit {
+@keyframes rowWipeOut {
   0% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    clip-path: inset(0 0 0 0 round 8px);
+    transform: translate3d(0, 0, 0);
   }
   100% {
-    opacity: 0;
-    transform: translate3d(-28px, 0, 0) scale(0.96);
+    clip-path: inset(0 0 0 100% round 8px);
+    transform: translate3d(-24px, 0, 0);
   }
 }
 
 .animate-row-enter {
-  animation: rowEnter 1080ms var(--ease-soft) both;
+  animation: rowWipeIn 1080ms var(--ease-soft) backwards;
 }
 
 .animate-row-exit {
-  animation: rowExit 840ms var(--ease-exit) forwards;
+  animation: rowWipeOut 840ms var(--ease-exit) forwards;
   pointer-events: none;
 }
 
@@ -572,41 +568,40 @@
   animation: rowBumpDown 840ms var(--ease-spring) both;
 }
 
-/* Slide-down banner / dropdown / scanner panel + matching exit */
-@keyframes slideDownIn {
+/* Slide-down banner / dropdown / scanner panel (curtain roll — zero fade) */
+@keyframes curtainDropIn {
   0% {
-    opacity: 0;
-    transform: translateY(-10px) scale(0.985);
+    clip-path: inset(0 0 100% 0 round 12px);
+    transform: translateY(-10px);
   }
   100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
+    clip-path: inset(0 0 0 0 round 12px);
+    transform: translateY(0);
   }
 }
 
-@keyframes slideUpOut {
+@keyframes curtainRollOut {
   0% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
+    clip-path: inset(0 0 0 0 round 12px);
+    transform: translateY(0);
   }
   100% {
-    opacity: 0;
-    transform: translateY(-10px) scale(0.98);
+    clip-path: inset(0 0 100% 0 round 12px);
+    transform: translateY(-10px);
   }
 }
 
 .animate-slide-down {
-  animation: slideDownIn 1020ms var(--ease-soft) both;
+  animation: curtainDropIn 1020ms var(--ease-soft) backwards;
 }
 
 .animate-slide-up-exit {
-  animation: slideUpOut 720ms var(--ease-exit) forwards;
+  animation: curtainRollOut 720ms var(--ease-exit) forwards;
   pointer-events: none;
 }
 
-@keyframes bannerSlideUpExit {
+@keyframes bannerCollapseOut {
   0% {
-    opacity: 1;
     max-height: 48px;
     transform: translate3d(0, 0, 0);
     padding-top: 0.375rem;
@@ -614,7 +609,6 @@
     border-bottom-width: 1px;
   }
   100% {
-    opacity: 0;
     max-height: 0;
     transform: translate3d(0, -100%, 0);
     padding-top: 0;
@@ -625,60 +619,61 @@
 
 .animate-banner-slide-up-exit {
   overflow: hidden;
-  animation: bannerSlideUpExit var(--dur-med) var(--ease-clinic) forwards;
+  animation: bannerCollapseOut var(--dur-med) var(--ease-clinic) forwards;
   pointer-events: none;
 }
 
-/* Pop-in and exit for cards, inline confirm dialogs */
-@keyframes cardPop {
+/* Pop-in and exit for cards, inline confirm dialogs (tactile stamp & shutter — zero fade) */
+@keyframes cardStampIn {
   0% {
-    opacity: 0;
-    transform: translateY(14px) scale(0.962);
+    clip-path: inset(50% 0 50% 0 round 14px);
+    transform: scale(0.92);
+  }
+  65% {
+    clip-path: inset(0 0 0 0 round 14px);
+    transform: scale(1.015);
   }
   100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
+    clip-path: inset(0 0 0 0 round 14px);
+    transform: scale(1);
   }
 }
 
-@keyframes cardFadeOut {
+@keyframes cardStampOut {
   0% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
+    clip-path: inset(0 0 0 0 round 14px);
+    transform: scale(1);
   }
   100% {
-    opacity: 0;
-    transform: translateY(10px) scale(0.965);
+    clip-path: inset(50% 0 50% 0 round 14px);
+    transform: scale(0.9);
   }
 }
 
 .animate-card-pop {
-  animation: cardPop 1320ms var(--ease-soft) both;
+  animation: cardStampIn 1320ms var(--ease-spring) backwards;
 }
 
 .animate-card-exit {
-  animation: cardFadeOut 840ms var(--ease-exit) forwards;
+  animation: cardStampOut 840ms var(--ease-exit) forwards;
   pointer-events: none;
 }
 
-/* Check / icon swap confirmation pop */
-@keyframes checkPop {
+/* Check / icon swap confirmation pop (elastic stamp — zero fade) */
+@keyframes checkStampPop {
   0% {
-    opacity: 0;
-    transform: scale(0.58) rotate(-14deg);
+    transform: scale(0) rotate(-24deg);
   }
   65% {
-    opacity: 1;
-    transform: scale(1.12) rotate(3deg);
+    transform: scale(1.2) rotate(5deg);
   }
   100% {
-    opacity: 1;
     transform: scale(1) rotate(0deg);
   }
 }
 
 .animate-check-pop {
-  animation: checkPop 1200ms var(--ease-spring) both;
+  animation: checkStampPop 1200ms var(--ease-spring) backwards;
 }
 
 /* Tab icon spring activation */
@@ -701,76 +696,123 @@
   animation: tabIconBounce 1260ms var(--ease-spring) both;
 }
 
-/* Modal / sheet entrances and exits */
-@keyframes backdropFade {
+/* Modal / sheet backdrops (top-down shade wipe — zero fade) */
+@keyframes backdropShadeIn {
   0% {
-    opacity: 0;
+    clip-path: inset(0 0 100% 0);
   }
   100% {
-    opacity: 1;
+    clip-path: inset(0 0 0 0);
   }
 }
 
-@keyframes backdropFadeOut {
+@keyframes backdropShadeOut {
   0% {
-    opacity: 1;
+    clip-path: inset(0 0 0 0);
   }
   100% {
-    opacity: 0;
+    clip-path: inset(0 0 100% 0);
+  }
+}
+
+/* Radial iris wipe for spotlight tour scrim (zero fade) */
+@keyframes backdropIrisIn {
+  0% {
+    clip-path: circle(0% at 50% 50%);
+  }
+  100% {
+    clip-path: circle(150% at 50% 50%);
+  }
+}
+
+@keyframes backdropIrisOut {
+  0% {
+    clip-path: circle(150% at 50% 50%);
+  }
+  100% {
+    clip-path: circle(0% at 50% 50%);
   }
 }
 
 .animate-backdrop-fade {
-  animation: backdropFade 1020ms var(--ease-soft) both;
+  animation: backdropShadeIn 1020ms var(--ease-clinic) backwards;
 }
 
 .animate-backdrop-exit {
-  animation: backdropFadeOut 840ms var(--ease-exit) forwards;
+  animation: backdropShadeOut 840ms var(--ease-exit) forwards;
   pointer-events: none;
 }
 
-@keyframes sheetSlideUp {
+/* Gradual dim backdrop for About & Settings side drawers */
+@keyframes backdropDimIn {
   0% {
-    opacity: 0;
-    transform: translateY(38px) scale(0.985);
+    background-color: rgba(27, 42, 74, 0);
   }
   100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
+    background-color: rgba(27, 42, 74, 0.36);
+  }
+}
+
+@keyframes backdropDimOut {
+  0% {
+    background-color: rgba(27, 42, 74, 0.36);
+  }
+  100% {
+    background-color: rgba(27, 42, 74, 0);
+  }
+}
+
+.animate-backdrop-dim-in {
+  animation: backdropDimIn 1440ms var(--ease-clinic) both;
+}
+
+.animate-backdrop-dim-out {
+  animation: backdropDimOut 960ms var(--ease-exit) forwards;
+  pointer-events: none;
+}
+
+/* Modal / sheet entrances and exits (pure physical slide — zero fade) */
+@keyframes sheetSlideUp {
+  0% {
+    transform: translate3d(0, 100%, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
   }
 }
 
 @keyframes sheetSlideDown {
   0% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translate3d(0, 0, 0);
   }
   100% {
-    opacity: 0;
-    transform: translateY(36px) scale(0.975);
+    transform: translate3d(0, 100%, 0);
   }
 }
 
 .animate-sheet-enter {
-  animation: sheetSlideUp 1440ms var(--ease-soft) both;
+  will-change: transform;
+  animation: sheetSlideUp 1440ms var(--ease-clinic) both;
 }
 
 .animate-sheet-exit {
+  will-change: transform;
   animation: sheetSlideDown 960ms var(--ease-exit) forwards;
   pointer-events: none;
 }
 
 @keyframes cameraModalEnter {
   0% {
-    transform: translate3d(0, 22px, 0) scale(0.985);
+    transform: translate3d(0, 100%, 0);
   }
   100% {
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translate3d(0, 0, 0);
   }
 }
 
 .animate-camera-enter {
-  animation: cameraModalEnter 420ms var(--ease-soft) both;
+  will-change: transform;
+  animation: cameraModalEnter 420ms var(--ease-clinic) both;
 }
 
 /* Settings drawer: pure slide with zero fade */
@@ -831,49 +873,47 @@
   }
 }
 
-/* Camera shutter flash when capturing receipt */
-@keyframes shutterFlash {
-  0% {
-    opacity: 0.92;
+/* Camera shutter aperture blade reveal when capturing receipt (zero fade) */
+@keyframes shutterBladesOpen {
+  0%, 28% {
+    clip-path: inset(0 0 0 0);
   }
   100% {
-    opacity: 0;
+    clip-path: inset(50% 0 50% 0);
   }
 }
 
 .animate-shutter-flash {
-  animation: shutterFlash 960ms var(--ease-soft) forwards;
+  animation: shutterBladesOpen 960ms var(--ease-clinic) forwards;
 }
 
-/* Toast notification entrance and exit */
-@keyframes noticeEnter {
+/* Toast notification entrance and exit (pure bottom slide — zero fade) */
+@keyframes noticeSlideUp {
   0% {
-    opacity: 0;
-    transform: translateY(22px) scale(0.955);
+    transform: translate3d(0, calc(100% + 96px), 0);
   }
   100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translate3d(0, 0, 0);
   }
 }
 
-@keyframes noticeExit {
+@keyframes noticeSlideDown {
   0% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translate3d(0, 0, 0);
   }
   100% {
-    opacity: 0;
-    transform: translateY(16px) scale(0.96);
+    transform: translate3d(0, calc(100% + 96px), 0);
   }
 }
 
 .animate-notice-enter {
-  animation: noticeEnter 1140ms var(--ease-soft) both;
+  will-change: transform;
+  animation: noticeSlideUp 1140ms var(--ease-spring) both;
 }
 
 .animate-notice-exit {
-  animation: noticeExit 840ms var(--ease-exit) forwards;
+  will-change: transform;
+  animation: noticeSlideDown 840ms var(--ease-exit) forwards;
   pointer-events: none;
 }
 
@@ -892,45 +932,39 @@
   animation: undoCountdown 5000ms linear forwards;
 }
 
-/* Numeric value tick pop */
-@keyframes numberPopUp {
+/* Numeric value tick flip (mechanical flip — zero fade) */
+@keyframes numberFlipUp {
   0% {
-    transform: translateY(5px) scale(0.8);
-    opacity: 0.62;
+    transform: translateY(6px) scale(0.84) rotateX(-55deg);
   }
   55% {
-    transform: translateY(-2.5px) scale(1.18);
-    opacity: 1;
+    transform: translateY(-2.5px) scale(1.18) rotateX(10deg);
   }
   100% {
-    transform: translateY(0) scale(1);
-    opacity: 1;
+    transform: translateY(0) scale(1) rotateX(0deg);
   }
 }
 
-@keyframes numberPopDown {
+@keyframes numberFlipDown {
   0% {
-    transform: translateY(-5px) scale(0.8);
-    opacity: 0.62;
+    transform: translateY(-6px) scale(0.84) rotateX(55deg);
   }
   55% {
-    transform: translateY(2px) scale(1.14);
-    opacity: 1;
+    transform: translateY(2px) scale(1.14) rotateX(-10deg);
   }
   100% {
-    transform: translateY(0) scale(1);
-    opacity: 1;
+    transform: translateY(0) scale(1) rotateX(0deg);
   }
 }
 
 .animate-num-up {
   display: inline-block;
-  animation: numberPopUp 660ms var(--ease-spring) both;
+  animation: numberFlipUp 660ms var(--ease-spring) both;
 }
 
 .animate-num-down {
   display: inline-block;
-  animation: numberPopDown 660ms var(--ease-spring) both;
+  animation: numberFlipDown 660ms var(--ease-spring) both;
 }
 
 /* PIN screen feedback */
@@ -972,35 +1006,42 @@
   animation: pinShake 960ms var(--ease-clinic) both;
 }
 
-/* Calm scan confirmation pulse */
-@keyframes scanConfirmPulse {
+/* Scan confirmation border ring ripple (zero opacity fade) */
+@keyframes scanConfirmRipple {
   0% {
-    opacity: 0;
     transform: scale(0.96);
+    border-width: 10px;
+    box-shadow: inset 0 0 0 10px rgba(36, 107, 71, 0.45);
+    border-color: rgba(36, 107, 71, 1);
+    background-color: rgba(36, 107, 71, 0.24);
   }
-  30% {
-    opacity: 1;
+  45% {
     transform: scale(1);
+    border-width: 5px;
+    box-shadow: inset 0 0 0 4px rgba(36, 107, 71, 0.24);
+    border-color: rgba(36, 107, 71, 0.9);
+    background-color: rgba(36, 107, 71, 0.12);
   }
   100% {
-    opacity: 0;
-    transform: scale(1.015);
+    transform: scale(1.02);
+    border-width: 0px;
+    box-shadow: inset 0 0 0 0px rgba(36, 107, 71, 0);
+    border-color: rgba(36, 107, 71, 0);
+    background-color: rgba(36, 107, 71, 0);
   }
 }
 
 .scan-confirm-pulse {
-  animation: scanConfirmPulse 1950ms var(--ease-clinic) forwards;
+  animation: scanConfirmRipple 1950ms var(--ease-clinic) forwards;
 }
 
-/* Active barcode viewfinder scanline */
+/* Active barcode viewfinder scanline (pure motion & width pulse — zero fade) */
 @keyframes scannerSweep {
   0%, 100% {
-    transform: translateY(0%);
-    opacity: 0.45;
+    transform: translateY(0%) scaleX(0.9);
   }
   50% {
-    transform: translateY(100%);
-    opacity: 1;
+    transform: translateY(100%) scaleX(1);
   }
 }
 
@@ -1036,27 +1077,42 @@
   transform-origin: top center;
 }
 
-/* Guided demo tour animations (reverted & 2x faster than original / 0.5x duration) */
+/* Camera video iris reveal (replaces opacity fade) */
+.clinic-camera-reveal {
+  transition-property: clip-path;
+  transition-duration: 560ms;
+  transition-timing-function: var(--ease-clinic);
+}
+
+.clinic-camera-hidden {
+  clip-path: circle(0% at 50% 50%);
+}
+
+.clinic-camera-active {
+  clip-path: circle(150% at 50% 50%);
+}
+
+/* Guided demo tour animations (iris wipe & stamp — zero fade) */
 .animate-tour-backdrop-fade {
-  animation: backdropFade 170ms var(--ease-soft) both;
+  animation: backdropIrisIn 220ms var(--ease-clinic) backwards;
 }
 
 .animate-tour-backdrop-exit {
-  animation: backdropFadeOut 140ms var(--ease-exit) forwards;
+  animation: backdropIrisOut 140ms var(--ease-exit) forwards;
   pointer-events: none;
 }
 
 .animate-tour-card-pop {
-  animation: cardPop 220ms var(--ease-soft) both;
+  animation: cardStampIn 220ms var(--ease-spring) backwards;
 }
 
 .animate-tour-card-exit {
-  animation: cardFadeOut 140ms var(--ease-exit) forwards;
+  animation: cardStampOut 140ms var(--ease-exit) forwards;
   pointer-events: none;
 }
 
 .animate-tour-check-pop {
-  animation: checkPop 200ms var(--ease-spring) both;
+  animation: checkStampPop 200ms var(--ease-spring) backwards;
 }
 
 .tour-dot-transition {
@@ -1065,19 +1121,16 @@
   transition-timing-function: var(--ease-clinic);
 }
 
-/* Guided demo tour spotlight beacon ring */
+/* Guided demo tour spotlight beacon ring (pure shadow pulse — zero opacity fade) */
 @keyframes demoSpotlightRing {
   0% {
     box-shadow: 0 0 0 3px #F2B441, 0 0 0 6px rgba(242, 180, 65, 0.42), 0 0 24px rgba(242, 180, 65, 0.25);
-    opacity: 0.96;
   }
   50% {
     box-shadow: 0 0 0 3.5px #F2B441, 0 0 0 12px rgba(242, 180, 65, 0.12), 0 0 32px rgba(242, 180, 65, 0.36);
-    opacity: 1;
   }
   100% {
     box-shadow: 0 0 0 3px #F2B441, 0 0 0 6px rgba(242, 180, 65, 0.42), 0 0 24px rgba(242, 180, 65, 0.25);
-    opacity: 0.96;
   }
 }
 

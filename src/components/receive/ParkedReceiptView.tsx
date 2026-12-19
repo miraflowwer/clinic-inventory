@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, CheckCircle2, Minus, Plus, Search, Trash2 } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, ChevronLeft, ChevronRight, Minus, Plus, Search, Trash2 } from 'lucide-react';
 import {
   EXPIRY_MONTHS,
   EXPIRY_YEARS,
@@ -28,6 +28,7 @@ interface ParkedReceiptViewProps {
 export function ParkedReceiptView({ receipt }: ParkedReceiptViewProps) {
   const {
     items,
+    pendingReceipts,
     incomingBatch,
     addToBatch,
     setBatchItemQuantity,
@@ -35,6 +36,7 @@ export function ParkedReceiptView({ receipt }: ParkedReceiptViewProps) {
     removeBatchItem,
     commitIncomingBatch,
     discardReceipt,
+    openReceipt,
     closeReceipt,
   } = useClinic();
 
@@ -76,6 +78,10 @@ export function ParkedReceiptView({ receipt }: ParkedReceiptViewProps) {
 
   const isLogged = receipt.status === 'logged';
   const zoomIndex = ZOOM_LEVELS.indexOf(zoom);
+  const queueIndex = isLogged
+    ? -1
+    : pendingReceipts.findIndex((r) => r.id === receipt.id);
+  const showQueueBar = !isLogged && pendingReceipts.length > 1 && queueIndex >= 0;
 
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -99,7 +105,7 @@ export function ParkedReceiptView({ receipt }: ParkedReceiptViewProps) {
   };
 
   return (
-    <div className="relative pt-2.5 short:pt-2 xshort:pt-1.5 flex flex-col h-full min-h-0 overflow-hidden animate-view-enter">
+    <div className="relative pt-2.5 short:pt-2 xshort:pt-1.5 flex flex-col h-full min-h-0 overflow-hidden">
       <div
         className="absolute top-0 left-1/2 -translate-x-1/2 w-24 h-3.5 xshort:h-2.5 rounded-t-xl"
         style={{ backgroundColor: 'var(--accent-binder)' }}
@@ -108,10 +114,11 @@ export function ParkedReceiptView({ receipt }: ParkedReceiptViewProps) {
       <section className="@container paper-sheet flex flex-col flex-1 min-h-0 overflow-hidden">
         {/* Top bar */}
         <div
+          key={`hdr-${receipt.id}`}
           className="px-3.5 sm:px-4 py-3 xshort:py-1.5 border-b flex items-center justify-between gap-2 shrink-0"
           style={{ borderColor: 'var(--border-hairline)' }}
         >
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-2 min-w-0 animate-slide-down">
             <button
               type="button"
               onClick={closeReceipt}
@@ -140,7 +147,7 @@ export function ParkedReceiptView({ receipt }: ParkedReceiptViewProps) {
             <button
               type="button"
               onClick={() => setConfirmDiscard(true)}
-              className="min-h-[40px] px-3 rounded-lg type-sm font-semibold whitespace-nowrap shrink-0 clinic-transition-press cursor-pointer"
+              className="min-h-[40px] px-3 rounded-lg type-sm font-semibold whitespace-nowrap shrink-0 clinic-transition-press animate-slide-down cursor-pointer"
               style={{ color: 'var(--status-empty)' }}
             >
               Delete
@@ -167,6 +174,50 @@ export function ParkedReceiptView({ receipt }: ParkedReceiptViewProps) {
           )}
         </div>
 
+        {showQueueBar && (
+          <div
+            className="px-3.5 sm:px-4 py-1.5 border-b flex items-center justify-between gap-2 shrink-0"
+            style={{
+              backgroundColor: 'var(--status-low-tint)',
+              borderColor: 'rgba(154, 91, 0, 0.22)',
+            }}
+          >
+            <p className="type-sm font-semibold tabular-nums truncate" style={{ color: 'var(--status-low)' }}>
+              Waiting slip {queueIndex + 1} of {pendingReceipts.length}
+            </p>
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                aria-label="Previous waiting slip"
+                disabled={queueIndex <= 0}
+                onClick={() => openReceipt(pendingReceipts[queueIndex - 1].id)}
+                className="min-w-[34px] min-h-[34px] rounded-lg border flex items-center justify-center disabled:opacity-35 clinic-transition-press cursor-pointer disabled:cursor-not-allowed"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'rgba(154, 91, 0, 0.22)',
+                  color: 'var(--text-primary)',
+                }}
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                aria-label="Next waiting slip"
+                disabled={queueIndex >= pendingReceipts.length - 1}
+                onClick={() => openReceipt(pendingReceipts[queueIndex + 1].id)}
+                className="min-w-[34px] min-h-[34px] rounded-lg border flex items-center justify-center disabled:opacity-35 clinic-transition-press cursor-pointer disabled:cursor-not-allowed"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'rgba(154, 91, 0, 0.22)',
+                  color: 'var(--text-primary)',
+                }}
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Split-screen: stacked in narrow panes, side-by-side in wide panes (>=540px) or wide-short landscape phones */}
         <div className="flex-1 flex flex-col @[540px]:flex-row wide-short:flex-row min-h-0 overflow-hidden">
           <div
@@ -174,10 +225,12 @@ export function ParkedReceiptView({ receipt }: ParkedReceiptViewProps) {
             style={{ borderColor: 'var(--border-hairline)', backgroundColor: '#ECE4D3' }}
           >
             <div
-              className="flex items-center justify-between px-3.5 sm:px-4 py-2 xshort:py-1.5 border-b"
+              key={`tb-${receipt.id}`}
+              className="flex items-center justify-between px-3.5 sm:px-4 py-2 xshort:py-1.5 border-b animate-slide-down"
               style={{
                 borderColor: 'var(--border-hairline)',
                 backgroundColor: 'var(--bg-surface-subtle)',
+                animationDelay: '60ms',
               }}
             >
               <span className="type-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
@@ -220,11 +273,13 @@ export function ParkedReceiptView({ receipt }: ParkedReceiptViewProps) {
             </div>
             <div className="overflow-auto overscroll-contain max-h-[190px] short:max-h-[150px] xshort:max-h-[120px] @[540px]:max-h-none @[540px]:flex-1 wide-short:max-h-none wide-short:flex-1 p-3 xshort:p-2">
               <div
-                className="clinic-receipt-zoom"
+                key={`img-${receipt.id}`}
+                className="clinic-receipt-zoom animate-card-pop"
                 style={{
                   width: zoom === 1 ? '100%' : `${zoom * 100}%`,
                   maxWidth: zoom === 1 ? '320px' : 'none',
                   margin: '0 auto',
+                  animationDelay: '100ms',
                 }}
               >
                 <img
@@ -237,16 +292,22 @@ export function ParkedReceiptView({ receipt }: ParkedReceiptViewProps) {
           </div>
 
           <div className="flex-1 min-w-0 min-h-0 overflow-y-auto overscroll-contain clinic-scroll-fade">
-            <div className="px-4 py-4 space-y-4 xshort:px-3.5 xshort:py-2.5 xshort:space-y-3 narrow:px-3">
+            <div
+              key={`body-${receipt.id}`}
+              className="px-4 py-4 space-y-4 xshort:px-3.5 xshort:py-2.5 xshort:space-y-3 narrow:px-3"
+            >
             {isLogged ? (
               /* Saved receipt history view */
               <div className="space-y-3">
-                <div className="flex items-baseline justify-between gap-2">
+                <div
+                  className="flex items-baseline justify-between gap-2 animate-slide-down"
+                  style={{ animationDelay: '120ms' }}
+                >
                   <h2
                     className="type-heading font-extrabold inline-flex items-center gap-2"
                     style={{ color: 'var(--status-ok)' }}
                   >
-                    <CheckCircle2 className="w-5 h-5 shrink-0" />
+                    <CheckCircle2 className="w-5 h-5 shrink-0 animate-check-pop" />
                     <span>Items received</span>
                   </h2>
                   <span className="type-sm font-semibold tabular-nums" style={{ color: 'var(--text-muted)' }}>
@@ -262,7 +323,8 @@ export function ParkedReceiptView({ receipt }: ParkedReceiptViewProps) {
                     {receipt.loggedItems.map((entry, idx) => (
                       <div
                         key={`${entry.itemId}-${idx}`}
-                        className="py-3 flex items-center justify-between gap-3"
+                        className="py-3 flex items-center justify-between gap-3 animate-row-enter"
+                        style={{ animationDelay: `${Math.min(140 + idx * 90, 680)}ms` }}
                       >
                         <div className="min-w-0">
                           <p className="type-body font-semibold truncate" style={{ color: 'var(--text-primary)' }}>
@@ -284,7 +346,10 @@ export function ParkedReceiptView({ receipt }: ParkedReceiptViewProps) {
                     ))}
                   </div>
                 ) : (
-                  <p className="type-sm py-4" style={{ color: 'var(--text-muted)' }}>
+                  <p
+                    className="type-sm py-4 animate-row-enter"
+                    style={{ color: 'var(--text-muted)', animationDelay: '160ms' }}
+                  >
                     No item list saved for this receipt.
                   </p>
                 )}
@@ -292,7 +357,7 @@ export function ParkedReceiptView({ receipt }: ParkedReceiptViewProps) {
             ) : (
               /* Pending receipt logging flow */
               <>
-                <div className="flex gap-2">
+                <div className="flex gap-2 animate-slide-down" style={{ animationDelay: '120ms' }}>
                   <div className="relative flex-1 min-w-0">
                     <Search
                       className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
@@ -358,17 +423,27 @@ export function ParkedReceiptView({ receipt }: ParkedReceiptViewProps) {
                 </div>
 
                 <div>
-                  <h2 className="type-heading font-extrabold mb-2" style={{ color: 'var(--text-primary)' }}>
+                  <h2
+                    className="type-heading font-extrabold mb-2 animate-slide-down"
+                    style={{ color: 'var(--text-primary)', animationDelay: '180ms' }}
+                  >
                     Items on receipt (<AnimatedNumber value={incomingBatch.length} />)
                   </h2>
 
                   {incomingBatch.length === 0 ? (
-                    <p className="type-sm py-5 text-center" style={{ color: 'var(--text-muted)' }}>
+                    <p
+                      className="type-sm py-5 text-center rounded-xl animate-card-pop"
+                      style={{
+                        color: 'var(--text-muted)',
+                        backgroundColor: 'var(--bg-surface-subtle)',
+                        animationDelay: '220ms',
+                      }}
+                    >
                       Search or scan boxes shown on the photo.
                     </p>
                   ) : (
                     <div className="divide-y border-t border-b" style={{ borderColor: 'var(--border-hairline)' }}>
-                      {incomingBatch.map((entry) => {
+                      {incomingBatch.map((entry, idx) => {
                         const item = items.find((i) => i.id === entry.itemId);
                         if (!item) return null;
                         const expiryOpen = openExpiryItemId === item.id;
@@ -381,6 +456,7 @@ export function ParkedReceiptView({ receipt }: ParkedReceiptViewProps) {
                             className={`py-3 space-y-2 ${
                               isExiting ? 'animate-row-exit' : 'animate-row-enter'
                             }`}
+                            style={{ animationDelay: isExiting ? '0ms' : `${Math.min(idx * 70, 420)}ms` }}
                           >
                             <div className="flex flex-col min-[460px]:flex-row min-[460px]:items-center justify-between gap-2">
                               <div className="flex items-center gap-2.5 min-w-0">
@@ -507,6 +583,7 @@ export function ParkedReceiptView({ receipt }: ParkedReceiptViewProps) {
         </div>
 
         <div
+          key={`ftr-${receipt.id}`}
           className="px-3.5 sm:px-4 py-2.5 xshort:py-1.5 border-t shrink-0"
           style={{
             borderColor: 'var(--border-hairline)',
@@ -517,11 +594,12 @@ export function ParkedReceiptView({ receipt }: ParkedReceiptViewProps) {
             <button
               type="button"
               onClick={closeReceipt}
-              className="w-full min-h-[48px] xshort:min-h-[38px] px-4 py-3 xshort:py-1.5 rounded-xl font-semibold type-body xshort:text-[14px] border clinic-transition-press cursor-pointer"
+              className="w-full min-h-[48px] xshort:min-h-[38px] px-4 py-3 xshort:py-1.5 rounded-xl font-semibold type-body xshort:text-[14px] border clinic-transition-press animate-slide-down cursor-pointer"
               style={{
                 backgroundColor: 'var(--bg-surface-subtle)',
                 borderColor: 'var(--border-hairline)',
                 color: 'var(--text-primary)',
+                animationDelay: '180ms',
               }}
             >
               Back to receipts
@@ -531,10 +609,11 @@ export function ParkedReceiptView({ receipt }: ParkedReceiptViewProps) {
               type="button"
               disabled={incomingBatch.length === 0}
               onClick={() => commitIncomingBatch(receipt.id)}
-              className="w-full min-h-[48px] xshort:min-h-[38px] px-4 py-3 xshort:py-1.5 rounded-xl font-semibold type-body xshort:text-[14px] clinic-cta disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed"
+              className="w-full min-h-[48px] xshort:min-h-[38px] px-4 py-3 xshort:py-1.5 rounded-xl font-semibold type-body xshort:text-[14px] clinic-cta disabled:opacity-45 animate-slide-down cursor-pointer disabled:cursor-not-allowed"
               style={{
                 backgroundColor: 'var(--accent-primary)',
                 color: 'var(--text-primary)',
+                animationDelay: '180ms',
               }}
             >
               {incomingBatch.length === 0

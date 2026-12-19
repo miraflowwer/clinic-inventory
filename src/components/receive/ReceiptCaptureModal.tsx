@@ -4,12 +4,17 @@ import { MAX_RECEIPT_IMAGE_WIDTH, RECEIPT_JPEG_QUALITY } from '../../constants/c
 import { compressReceiptImage } from '../../utils/imageCompress';
 import {
   acquireCameraWithBackDefault,
+  isCameraPermissionError,
   isLikelyFrontCamera,
   type CameraFacing,
 } from '../../utils/cameraFallback';
 import { MOTION_DURATIONS } from '../../utils/motion';
 import { useAnimatedPresence } from '../ui/useAnimatedPresence';
 import { BackCameraNotice } from './BackCameraNotice';
+import {
+  CameraPermissionModal,
+  type CameraFailureReason,
+} from './CameraPermissionModal';
 
 interface ReceiptCaptureModalProps {
   open: boolean;
@@ -29,6 +34,10 @@ export function ReceiptCaptureModal({
   const [facingMode, setFacingMode] = useState<CameraFacing>('environment');
   const [activeIsFront, setActiveIsFront] = useState(false);
   const [showBackCamNotice, setShowBackCamNotice] = useState(false);
+  const [showPermModal, setShowPermModal] = useState(false);
+  const [cameraFailureReason, setCameraFailureReason] =
+    useState<CameraFailureReason>('unavailable');
+  const [retryCount, setRetryCount] = useState(0);
   const [cameraState, setCameraState] = useState<'starting' | 'active' | 'unavailable'>('starting');
   const [cameraMessage, setCameraMessage] = useState('');
   const [activeLabel, setActiveLabel] = useState('');
@@ -43,6 +52,7 @@ export function ReceiptCaptureModal({
       setPreviewDataUrl(null);
       setReceiptName('');
       setShowBackCamNotice(false);
+      setShowPermModal(false);
       setFacingMode('environment');
       setActiveIsFront(false);
       return;
@@ -71,7 +81,9 @@ export function ReceiptCaptureModal({
       ) {
         if (!cancelled) {
           setCameraState('unavailable');
+          setCameraFailureReason('not-found');
           setCameraMessage('No camera here. Upload a photo instead.');
+          setShowPermModal(true);
         }
         return;
       }
@@ -97,10 +109,22 @@ export function ReceiptCaptureModal({
           await videoRef.current.play().catch(() => undefined);
         }
         setCameraState('active');
-      } catch {
+      } catch (err) {
         if (!cancelled) {
+          const name =
+            err instanceof DOMException || err instanceof Error ? err.name : '';
           setCameraState('unavailable');
-          setCameraMessage('Camera could not start. Upload a photo instead.');
+          if (isCameraPermissionError(err)) {
+            setCameraFailureReason('denied');
+            setCameraMessage('Camera blocked. Allow camera in browser, or upload a photo.');
+          } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+            setCameraFailureReason('not-found');
+            setCameraMessage('No camera found. Upload a receipt photo instead.');
+          } else {
+            setCameraFailureReason('unavailable');
+            setCameraMessage('Camera could not start. Tap retry or upload a photo.');
+          }
+          setShowPermModal(true);
         }
       }
     }
@@ -114,7 +138,7 @@ export function ReceiptCaptureModal({
         streamRef.current = null;
       }
     };
-  }, [facingMode, open, previewDataUrl]);
+  }, [facingMode, open, previewDataUrl, retryCount]);
 
   if (!presence.shouldRender) return null;
 
@@ -218,8 +242,8 @@ export function ReceiptCaptureModal({
                 muted
                 playsInline
                 autoPlay
-                className={`w-full h-full object-cover transition-opacity duration-[1500ms] ${
-                  cameraState === 'active' ? 'opacity-100' : 'opacity-0'
+                className={`w-full h-full object-cover clinic-camera-reveal ${
+                  cameraState === 'active' ? 'clinic-camera-active' : 'clinic-camera-hidden'
                 } ${shouldMirror ? 'scale-x-[-1]' : ''}`}
               />
 
@@ -238,6 +262,18 @@ export function ReceiptCaptureModal({
                   <p className="type-sm max-w-[30ch]" style={{ color: '#FFFDF8' }}>
                     {cameraMessage}
                   </p>
+                  <button
+                    type="button"
+                    onClick={() => setShowPermModal(true)}
+                    className="min-h-[42px] px-4 rounded-xl type-sm font-semibold inline-flex items-center gap-1.5 clinic-transition-press cursor-pointer"
+                    style={{
+                      backgroundColor: 'var(--accent-primary)',
+                      color: 'var(--text-primary)',
+                    }}
+                  >
+                    <RefreshCw className="w-4 h-4" />
+                    <span>Allow camera</span>
+                  </button>
                 </div>
               )}
 
@@ -392,6 +428,19 @@ export function ReceiptCaptureModal({
         </div>
       </div>
     </div>
+    <CameraPermissionModal
+      open={showPermModal}
+      reason={cameraFailureReason}
+      message={cameraMessage}
+      uploadLabel="Upload receipt photo"
+      onAllowCamera={() => {
+        setShowPermModal(false);
+        setFacingMode('environment');
+        setRetryCount((c) => c + 1);
+      }}
+      onUploadInstead={() => fileInputRef.current?.click()}
+      onDismiss={() => setShowPermModal(false)}
+    />
     <BackCameraNotice
       open={showBackCamNotice}
       onDismiss={() => setShowBackCamNotice(false)}

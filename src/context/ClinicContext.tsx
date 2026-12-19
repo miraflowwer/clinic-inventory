@@ -35,6 +35,7 @@ import type {
   BackupPayload,
   ClinicSettings,
   IncomingBatchEntry,
+  InfoModalTab,
   InventoryItem,
   ParkedReceipt,
   ShelfSection,
@@ -43,6 +44,7 @@ import type {
   UndoSnapshot,
 } from '../types/inventory';
 import {
+  addExpiryBatchToItemRecord,
   applyIncomingBatch,
   buildLoggedReceiptItems,
   computeBatchTotalUnits,
@@ -59,6 +61,7 @@ interface NewItemInput {
   quantity: number;
   minThreshold: number;
   barcodes?: string[];
+  iconId?: string;
   optionalExpiry?: string;
 }
 
@@ -84,8 +87,12 @@ interface ClinicContextValue {
   clearHighlightedItem: () => void;
   isSettingsOpen: boolean;
   setSettingsOpen: (open: boolean) => void;
+  infoModalTab: InfoModalTab | null;
+  setInfoModalTab: (tab: InfoModalTab | null) => void;
   isPreviewInfoOpen: boolean;
   setPreviewInfoOpen: (open: boolean) => void;
+  isWaitingQueueOpen: boolean;
+  setWaitingQueueOpen: (open: boolean) => void;
 
   // Session unlock
   isLocked: boolean;
@@ -115,6 +122,12 @@ interface ClinicContextValue {
   setItemQuantity: (itemId: string, nextQuantity: number) => void;
   adjustItemQuantity: (itemId: string, delta: number) => void;
   createItem: (input: NewItemInput) => InventoryItem;
+  addExpiryBatchToItem: (
+    itemId: string,
+    quantityToAdd: number,
+    optionalExpiry?: string,
+    extraBarcodes?: string[]
+  ) => void;
   updateItem: (itemId: string, updates: Partial<Omit<InventoryItem, 'id'>>) => void;
   deleteItem: (itemId: string) => void;
   linkBarcode: (itemId: string, barcode: string) => void;
@@ -177,7 +190,12 @@ export function ClinicProvider({ children }: { children: React.ReactNode }) {
   const [activeReceiptId, setActiveReceiptId] = useState<string | null>(null);
   const [highlightedItemId, setHighlightedItemId] = useState<string | null>(null);
   const [isSettingsOpen, setSettingsOpen] = useState(false);
-  const [isPreviewInfoOpen, setPreviewInfoOpen] = useState(false);
+  const [infoModalTab, setInfoModalTab] = useState<InfoModalTab | null>(null);
+  const [isWaitingQueueOpen, setWaitingQueueOpen] = useState(false);
+  const isPreviewInfoOpen = infoModalTab !== null;
+  const setPreviewInfoOpen = useCallback((open: boolean) => {
+    setInfoModalTab(open ? 'about' : null);
+  }, []);
   const [sessionUnlocked, setSessionUnlocked] = useState<boolean>(() => loadSessionUnlocked());
 
   // Notice and undo
@@ -536,15 +554,22 @@ export function ClinicProvider({ children }: { children: React.ReactNode }) {
   const createItem = useCallback(
     (input: NewItemInput): InventoryItem => {
       const nowIso = new Date().toISOString();
+      const qty = Math.max(0, Math.round(input.quantity));
+      const cleanExpiry = input.optionalExpiry?.trim() || undefined;
       const newItem: InventoryItem = {
         id: makeId('item'),
         name: input.name.trim(),
         sectionId: input.sectionId,
         unit: input.unit,
-        quantity: Math.max(0, Math.round(input.quantity)),
+        quantity: qty,
         minThreshold: Math.max(0, Math.round(input.minThreshold)),
         barcodes: (input.barcodes ?? []).map((b) => b.trim()).filter(Boolean),
-        optionalExpiry: input.optionalExpiry?.trim() || undefined,
+        iconId: input.iconId,
+        optionalExpiry: cleanExpiry,
+        expiryBatches:
+          cleanExpiry && qty > 0
+            ? [{ id: makeId('batch'), quantity: qty, optionalExpiry: cleanExpiry }]
+            : undefined,
         updatedAt: nowIso,
       };
       setActiveItems((prev) => [...prev, newItem]);
@@ -552,6 +577,29 @@ export function ClinicProvider({ children }: { children: React.ReactNode }) {
       return newItem;
     },
     [setActiveItems, showNotice]
+  );
+
+  const addExpiryBatchToItem = useCallback(
+    (
+      itemId: string,
+      quantityToAdd: number,
+      optionalExpiry?: string,
+      extraBarcodes?: string[]
+    ) => {
+      const target = items.find((i) => i.id === itemId);
+      setActiveItems((prev) =>
+        prev.map((item) =>
+          item.id === itemId
+            ? addExpiryBatchToItemRecord(item, quantityToAdd, optionalExpiry, extraBarcodes)
+            : item
+        )
+      );
+      if (target) {
+        const expText = optionalExpiry?.trim() ? ` (Exp ${optionalExpiry.trim()})` : '';
+        showNotice(`Added +${quantityToAdd} to ${target.name}${expText}.`, 'ok');
+      }
+    },
+    [items, setActiveItems, showNotice]
   );
 
   const updateItem = useCallback(
@@ -748,8 +796,12 @@ export function ClinicProvider({ children }: { children: React.ReactNode }) {
       clearHighlightedItem,
       isSettingsOpen,
       setSettingsOpen,
+      infoModalTab,
+      setInfoModalTab,
       isPreviewInfoOpen,
       setPreviewInfoOpen,
+      isWaitingQueueOpen,
+      setWaitingQueueOpen,
       isLocked,
       unlockSession,
       lockSessionNow,
@@ -769,6 +821,7 @@ export function ClinicProvider({ children }: { children: React.ReactNode }) {
       setItemQuantity,
       adjustItemQuantity,
       createItem,
+      addExpiryBatchToItem,
       updateItem,
       deleteItem,
       linkBarcode,
@@ -804,7 +857,10 @@ export function ClinicProvider({ children }: { children: React.ReactNode }) {
       jumpToShelfItem,
       clearHighlightedItem,
       isSettingsOpen,
+      infoModalTab,
       isPreviewInfoOpen,
+      setPreviewInfoOpen,
+      isWaitingQueueOpen,
       isLocked,
       unlockSession,
       lockSessionNow,
@@ -824,6 +880,7 @@ export function ClinicProvider({ children }: { children: React.ReactNode }) {
       setItemQuantity,
       adjustItemQuantity,
       createItem,
+      addExpiryBatchToItem,
       updateItem,
       deleteItem,
       linkBarcode,

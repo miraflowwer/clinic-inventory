@@ -4,7 +4,7 @@ import { formatUnitLabel } from '../../constants/config';
 import { useClinic } from '../../context/ClinicContext';
 import type { InventoryItem } from '../../types/inventory';
 import { getLocalDateString, getStockLevel } from '../../utils/inventoryMath';
-import { BarcodeScanIcon, MedicineShelfIcon } from '../icons/ClinicIcons';
+import { BarcodeScanIcon, ItemSupplyIcon, MedicineShelfIcon } from '../icons/ClinicIcons';
 import { CameraScannerModal } from '../receive/CameraScannerModal';
 import { ItemFormSheet } from './ItemFormSheet';
 import { NumericKeypadSheet } from './NumericKeypadSheet';
@@ -305,7 +305,10 @@ export function ShelfCheckView() {
 
         {/* Scrollable shelf list */}
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain clinic-scroll-fade">
-          <div className="px-3.5 sm:px-5 py-3 space-y-4 short:py-2.5 short:space-y-3.5 xshort:py-2 xshort:space-y-2.5 narrow:px-3">
+          <div
+            key={selectedSectionId}
+            className="px-3.5 sm:px-5 py-3 space-y-4 short:py-2.5 short:space-y-3.5 xshort:py-2 xshort:space-y-2.5 narrow:px-3"
+          >
           {totalVisibleItems === 0 ? (
             <div
               className="py-8 px-4 text-center rounded-xl animate-card-pop"
@@ -321,7 +324,10 @@ export function ShelfCheckView() {
           ) : (
             filteredSections.map(({ section, items: sectionItems }, sectionIdx) => (
               <div key={section.id} data-tour={sectionIdx === 0 ? 'shelf-first-group' : undefined}>
-                <div className="flex items-baseline justify-between mb-1.5">
+                <div
+                  className="flex items-baseline justify-between mb-1.5 animate-slide-down"
+                  style={{ animationDelay: `${Math.min(sectionIdx * 90, 270)}ms` }}
+                >
                   <h2
                     className="type-heading font-extrabold"
                     style={{ color: 'var(--text-primary)' }}
@@ -350,12 +356,6 @@ export function ShelfCheckView() {
                         ? 'animate-row-bump-up'
                         : 'animate-row-bump-down'
                       : '';
-                    const dotColor =
-                      level === 'empty'
-                        ? 'var(--status-empty)'
-                        : level === 'low'
-                          ? 'var(--status-low)'
-                          : 'var(--status-ok)';
 
                     return (
                       <div
@@ -389,49 +389,60 @@ export function ShelfCheckView() {
                         <button
                           type="button"
                           onClick={() => handleOpenEdit(item)}
-                          className="flex-1 min-w-0 text-left pr-1 rounded-lg clinic-transition-press cursor-pointer"
+                          className="flex-1 min-w-0 text-left pr-1 rounded-lg clinic-transition-press cursor-pointer flex items-center gap-3"
                         >
-                          <div className="flex items-start gap-2 min-w-0">
+                          <ItemSupplyIcon item={item} className="w-8 h-8 shrink-0 clinic-emblem" />
+                          <div className="min-w-0">
                             <span
-                              className="w-2.5 h-2.5 rounded-full shrink-0 mt-[7px] clinic-transition-colors"
-                              style={{ backgroundColor: dotColor }}
-                              aria-hidden="true"
-                            />
-                            <span
-                              className="type-body font-semibold leading-snug"
+                              className="type-body font-semibold leading-snug block"
                               style={{ color: 'var(--text-primary)' }}
                             >
                               {item.name}
                             </span>
-                          </div>
-                          <div className="flex items-center gap-2 pl-[18px] mt-0.5 flex-wrap">
-                            <span className="type-sm" style={{ color: 'var(--text-muted)' }}>
-                              {formatUnitLabel(item.unit, item.quantity)}
-                            </span>
-                            {item.optionalExpiry && (
-                              <>
-                                <span aria-hidden="true" style={{ color: 'var(--border-hairline)' }}>
-                                  ·
-                                </span>
-                                <span className="type-sm tabular-nums" style={{ color: 'var(--text-muted)' }}>
-                                  Exp {item.optionalExpiry}
-                                </span>
-                              </>
-                            )}
-                            {updatedToday && (
-                              <>
-                                <span aria-hidden="true" style={{ color: 'var(--border-hairline)' }}>
-                                  ·
-                                </span>
-                                <span
-                                  className="type-sm font-medium inline-flex items-center gap-1 animate-check-pop"
-                                  style={{ color: 'var(--status-ok)' }}
-                                >
-                                  <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                                  Updated today
-                                </span>
-                              </>
-                            )}
+                            <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                              <span className="type-sm" style={{ color: 'var(--text-muted)' }}>
+                                {formatUnitLabel(item.unit, item.quantity)}
+                              </span>
+                              {item.expiryBatches && item.expiryBatches.length > 1 ? (
+                                <>
+                                  <span aria-hidden="true" style={{ color: 'var(--border-hairline)' }}>
+                                    ·
+                                  </span>
+                                  <span className="type-sm tabular-nums" style={{ color: 'var(--status-low)' }}>
+                                    {item.expiryBatches
+                                      .map((batch) =>
+                                        batch.optionalExpiry
+                                          ? `${batch.quantity} Exp ${batch.optionalExpiry}`
+                                          : `${batch.quantity} no exp`
+                                      )
+                                      .join(' · ')}
+                                  </span>
+                                </>
+                              ) : item.optionalExpiry ? (
+                                <>
+                                  <span aria-hidden="true" style={{ color: 'var(--border-hairline)' }}>
+                                    ·
+                                  </span>
+                                  <span className="type-sm tabular-nums" style={{ color: 'var(--text-muted)' }}>
+                                    Exp {item.optionalExpiry}
+                                  </span>
+                                </>
+                              ) : null}
+                              {updatedToday && (
+                                <>
+                                  <span aria-hidden="true" style={{ color: 'var(--border-hairline)' }}>
+                                    ·
+                                  </span>
+                                  <span
+                                    className="type-sm font-medium inline-flex items-center gap-1 animate-check-pop"
+                                    style={{ color: 'var(--status-ok)' }}
+                                  >
+                                    <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                                    Updated today
+                                  </span>
+                                </>
+                              )}
+                            </div>
                           </div>
                         </button>
 

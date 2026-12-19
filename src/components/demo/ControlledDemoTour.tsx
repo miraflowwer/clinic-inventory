@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Check, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useClinic } from '../../context/ClinicContext';
 import {
@@ -236,11 +237,19 @@ export function ControlledDemoTour() {
     endDemo,
   } = useClinic();
 
+  const readViewportSize = () => {
+    if (typeof window === 'undefined') {
+      return { width: 1280, height: 800 };
+    }
+    const vv = window.visualViewport;
+    return {
+      width: Math.ceil(vv?.width ?? window.innerWidth),
+      height: Math.ceil(vv?.height ?? window.innerHeight),
+    };
+  };
+
   const [demoScannerOpen, setDemoScannerOpen] = useState(false);
-  const [viewport, setViewport] = useState(() => ({
-    width: typeof window !== 'undefined' ? window.innerWidth : 1280,
-    height: typeof window !== 'undefined' ? window.innerHeight : 800,
-  }));
+  const [viewport, setViewport] = useState(readViewportSize);
   const [renderedCutout, setRenderedCutout] = useState<SpotlightRect | null>(null);
   const [cardHeight, setCardHeight] = useState(190);
   const [topSafeInset, setTopSafeInset] = useState(64);
@@ -318,10 +327,9 @@ export function ControlledDemoTour() {
   }, []);
 
   const measureTarget = useCallback(
-    (shouldScroll: boolean = false) => {
+    (shouldScroll: boolean = false, allowNullCutout: boolean = false) => {
       if (!isDemoActive) return;
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
+      const { width: vw, height: vh } = readViewportSize();
       setViewport((prev) =>
         prev.width === vw && prev.height === vh ? prev : { width: vw, height: vh }
       );
@@ -337,7 +345,9 @@ export function ControlledDemoTour() {
       const rects = findVisibleRects(target.selectors, step.fallbackSelector);
       const merged = unionSpotlightRects(rects);
       if (!merged) {
-        animateCutoutTo(null);
+        if (allowNullCutout) {
+          animateCutoutTo(null);
+        }
         return;
       }
       const clamped = clampSpotlightRect(merged, vw, vh, target.padding);
@@ -348,17 +358,20 @@ export function ControlledDemoTour() {
 
   useEffect(() => {
     const syncViewport = () => {
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
+      const next = readViewportSize();
       setViewport((prev) =>
-        prev.width === vw && prev.height === vh ? prev : { width: vw, height: vh }
+        prev.width === next.width && prev.height === next.height ? prev : next
       );
     };
     window.addEventListener('resize', syncViewport);
     window.addEventListener('orientationchange', syncViewport);
+    window.visualViewport?.addEventListener('resize', syncViewport);
+    window.visualViewport?.addEventListener('scroll', syncViewport);
     return () => {
       window.removeEventListener('resize', syncViewport);
       window.removeEventListener('orientationchange', syncViewport);
+      window.visualViewport?.removeEventListener('resize', syncViewport);
+      window.visualViewport?.removeEventListener('scroll', syncViewport);
     };
   }, []);
 
@@ -372,24 +385,26 @@ export function ControlledDemoTour() {
     }
     if (!isDemoActive) return;
 
-    measureTarget(true);
+    measureTarget(true, false);
 
     const timers = [
-      window.setTimeout(() => measureTarget(true), 20),
-      window.setTimeout(() => measureTarget(false), 140),
-      window.setTimeout(() => measureTarget(false), 280),
+      window.setTimeout(() => measureTarget(true, false), 24),
+      window.setTimeout(() => measureTarget(false, false), 140),
+      window.setTimeout(() => measureTarget(false, true), 320),
     ];
 
-    const handleResize = () => measureTarget(false);
+    const handleResize = () => measureTarget(false, false);
     window.addEventListener('resize', handleResize);
     window.addEventListener('orientationchange', handleResize);
     window.addEventListener('scroll', handleResize, true);
+    window.visualViewport?.addEventListener('resize', handleResize);
 
     return () => {
       timers.forEach((id) => window.clearTimeout(id));
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('orientationchange', handleResize);
       window.removeEventListener('scroll', handleResize, true);
+      window.visualViewport?.removeEventListener('resize', handleResize);
     };
   }, [isDemoActive, presence.shouldRender, demoStep, measureTarget]);
 
@@ -461,7 +476,7 @@ export function ControlledDemoTour() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [demoScannerOpen, demoStep, endDemo, goToStep, isDemoActive]);
 
-  if (!presence.shouldRender) return null;
+  if (!presence.shouldRender || typeof document === 'undefined') return null;
 
   const cutoutRadius = current.radius ?? 18;
   const maskPath = buildSpotlightSvgPath(
@@ -483,63 +498,61 @@ export function ControlledDemoTour() {
     preferSide: activeTarget.preferSide,
   });
 
-  return (
-    <>
-      {!demoScannerOpen && (
+  const tourOverlay = !demoScannerOpen ? (
+    <div
+      className="fixed inset-0 z-[65] pointer-events-none"
+      aria-live="polite"
+    >
+      {/* Uniform full-viewport scrim rendered at root body layer so stacking contexts never dim unevenly */}
+      <svg
+        width={viewport.width}
+        height={viewport.height}
+        viewBox={`0 0 ${viewport.width} ${viewport.height}`}
+        preserveAspectRatio="none"
+        className="fixed top-0 left-0 w-screen h-[100dvh] pointer-events-none transition-opacity duration-200 ease-out"
+        style={{ opacity: presence.isClosing ? 0 : 1 }}
+        aria-hidden="true"
+      >
+        <path
+          d={maskPath}
+          fillRule="evenodd"
+          fill="rgba(18, 29, 52, 0.64)"
+          style={{ pointerEvents: presence.isClosing ? 'none' : 'auto' }}
+        />
+      </svg>
+
+      {/* Highlight ring */}
+      {renderedCutout && !presence.isClosing && (
         <div
-          className="fixed inset-0 z-40 pointer-events-none"
-          aria-live="polite"
-        >
-          {/* Dimmed scrim with fluid rounded cutout */}
-          <svg
-            width={viewport.width}
-            height={viewport.height}
-            viewBox={`0 0 ${viewport.width} ${viewport.height}`}
-            className={`fixed inset-0 w-full h-full pointer-events-none ${
-              presence.isClosing ? 'animate-tour-backdrop-exit' : 'animate-tour-backdrop-fade'
-            }`}
-            aria-hidden="true"
-          >
-            <path
-              d={maskPath}
-              fillRule="evenodd"
-              fill="rgba(18, 29, 52, 0.66)"
-              style={{ pointerEvents: presence.isClosing ? 'none' : 'auto' }}
-            />
-          </svg>
+          aria-hidden="true"
+          className="fixed top-0 left-0 z-[66] pointer-events-none demo-spotlight-ring"
+          style={{
+            transform: `translate3d(${renderedCutout.left}px, ${renderedCutout.top}px, 0)`,
+            width: `${renderedCutout.width}px`,
+            height: `${renderedCutout.height}px`,
+            borderRadius: `${cutoutRadius}px`,
+          }}
+        />
+      )}
 
-          {/* Highlight ring */}
-          {renderedCutout && !presence.isClosing && (
-            <div
-              aria-hidden="true"
-              className="fixed top-0 left-0 pointer-events-none demo-spotlight-ring"
-              style={{
-                transform: `translate3d(${renderedCutout.left}px, ${renderedCutout.top}px, 0)`,
-                width: `${renderedCutout.width}px`,
-                height: `${renderedCutout.height}px`,
-                borderRadius: `${cutoutRadius}px`,
-              }}
-            />
-          )}
-
-          {/* Short, calm step card */}
-          <div
-            ref={cardRef}
-            key={activeStepIndex}
-            role="dialog"
-            aria-label="Demo guide"
-            className={`fixed z-50 ${
-              presence.isClosing ? 'pointer-events-none animate-tour-card-exit' : 'pointer-events-auto animate-tour-card-pop'
-            }`}
-            style={{
-              top: `${placement.top}px`,
-              left: `${placement.left}px`,
-              width: `${placement.width}px`,
-              transitionProperty: 'top, left',
-              transitionDuration: `${MOTION_DURATIONS.tourCardMove}ms`,
-              transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
-            }}
-          >
+      {/* Short, calm step card */}
+      <div
+        ref={cardRef}
+        key={activeStepIndex}
+        role="dialog"
+        aria-label="Demo guide"
+        className={`fixed z-[67] ${
+          presence.isClosing ? 'pointer-events-none animate-tour-card-exit' : 'pointer-events-auto animate-tour-card-pop'
+        }`}
+        style={{
+          top: `${placement.top}px`,
+          left: `${placement.left}px`,
+          width: `${placement.width}px`,
+          transitionProperty: 'top, left',
+          transitionDuration: `${MOTION_DURATIONS.tourCardMove}ms`,
+          transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        }}
+      >
             {placement.arrowDirection === 'up' && (
               <svg
                 aria-hidden="true"
@@ -748,7 +761,11 @@ export function ControlledDemoTour() {
             </div>
           </div>
         </div>
-      )}
+  ) : null;
+
+  return (
+    <>
+      {tourOverlay && createPortal(tourOverlay, document.body)}
 
       {/* Real scanner launched from Watch Demo Step 4 in safe mode */}
       <CameraScannerModal

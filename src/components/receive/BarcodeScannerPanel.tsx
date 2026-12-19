@@ -19,11 +19,16 @@ import type { TrackingUnit } from '../../types/inventory';
 import { playScanBeep } from '../../utils/audioFeedback';
 import {
   acquireCameraWithBackDefault,
+  isCameraPermissionError,
   isLikelyFrontCamera,
   type CameraFacing,
 } from '../../utils/cameraFallback';
 import { findItemByBarcode } from '../../utils/inventoryMath';
 import { BackCameraNotice } from './BackCameraNotice';
+import {
+  CameraPermissionModal,
+  type CameraFailureReason,
+} from './CameraPermissionModal';
 
 export interface CameraDeviceInfo {
   deviceId: string;
@@ -71,6 +76,9 @@ export function BarcodeScannerPanel({
   const [facingMode, setFacingMode] = useState<CameraFacing>('environment');
   const [activeIsFront, setActiveIsFront] = useState(false);
   const [showBackCamNotice, setShowBackCamNotice] = useState(false);
+  const [showPermModal, setShowPermModal] = useState(false);
+  const [cameraFailureReason, setCameraFailureReason] =
+    useState<CameraFailureReason>('unavailable');
   const [activeDeviceLabel, setActiveDeviceLabel] = useState('');
   const [retryCount, setRetryCount] = useState(0);
 
@@ -188,7 +196,9 @@ export function BarcodeScannerPanel({
       ) {
         if (!cancelled) {
           setCameraState('unavailable');
+          setCameraFailureReason('not-found');
           setCameraMessage('No camera here. Use photo scan or search.');
+          setShowPermModal(true);
         }
         return;
       }
@@ -253,15 +263,20 @@ export function BarcodeScannerPanel({
         }
       } catch (err) {
         if (!cancelled) {
-          const name = err instanceof Error ? err.name : '';
+          const name =
+            err instanceof DOMException || err instanceof Error ? err.name : '';
           setCameraState('unavailable');
-          if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+          if (isCameraPermissionError(err)) {
+            setCameraFailureReason('denied');
             setCameraMessage('Camera blocked. Allow camera in browser, or scan a photo.');
           } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+            setCameraFailureReason('not-found');
             setCameraMessage('No camera found. Use photo scan or test buttons below.');
           } else {
+            setCameraFailureReason('unavailable');
             setCameraMessage('Camera could not start. Tap retry or scan a photo.');
           }
+          setShowPermModal(true);
         }
       }
     }
@@ -415,8 +430,8 @@ export function BarcodeScannerPanel({
           muted
           playsInline
           autoPlay
-          className={`w-full h-full object-cover transition-opacity duration-[1500ms] ${
-            cameraState === 'active' ? 'opacity-100' : 'opacity-0'
+          className={`w-full h-full object-cover clinic-camera-reveal ${
+            cameraState === 'active' ? 'clinic-camera-active' : 'clinic-camera-hidden'
           } ${shouldMirror ? 'scale-x-[-1]' : ''}`}
         />
 
@@ -438,7 +453,7 @@ export function BarcodeScannerPanel({
             <div className="flex items-center gap-2 pt-1">
               <button
                 type="button"
-                onClick={() => setRetryCount((c) => c + 1)}
+                onClick={() => setShowPermModal(true)}
                 className="min-h-[42px] px-4 rounded-xl type-sm font-semibold inline-flex items-center gap-1.5 clinic-transition-press cursor-pointer"
                 style={{
                   backgroundColor: 'var(--accent-primary)',
@@ -446,7 +461,7 @@ export function BarcodeScannerPanel({
                 }}
               >
                 <RefreshCw className="w-4 h-4" />
-                <span>Retry camera</span>
+                <span>Allow camera</span>
               </button>
             </div>
           </div>
@@ -811,6 +826,20 @@ export function BarcodeScannerPanel({
       </div>
       {extraContent}
       </div>
+      <CameraPermissionModal
+        open={showPermModal}
+        reason={cameraFailureReason}
+        message={cameraMessage}
+        uploadLabel="Scan photo instead"
+        onAllowCamera={() => {
+          setShowPermModal(false);
+          setSelectedDeviceId(null);
+          setFacingMode('environment');
+          setRetryCount((c) => c + 1);
+        }}
+        onUploadInstead={() => photoInputRef.current?.click()}
+        onDismiss={() => setShowPermModal(false)}
+      />
       <BackCameraNotice
         open={showBackCamNotice}
         onDismiss={() => setShowBackCamNotice(false)}

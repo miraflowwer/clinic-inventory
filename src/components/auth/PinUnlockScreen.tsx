@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Delete } from 'lucide-react';
 import { useClinic } from '../../context/ClinicContext';
 import { MOTION_DURATIONS } from '../../utils/motion';
-import { ClinicBuildingIcon } from '../icons/ClinicIcons';
 
 const KEYPAD_ROWS = [
   ['1', '2', '3'],
@@ -44,7 +43,7 @@ export function PinUnlockScreen() {
 
   return (
     <main className="h-full overflow-y-auto overscroll-contain flex items-center justify-center p-4 sm:p-5 xshort:p-2.5">
-      <div className="relative w-full max-w-[360px] wide-short:max-w-[580px] pt-3 xshort:pt-2 animate-sheet-enter">
+      <div className="relative w-full max-w-[360px] wide-short:max-w-[580px] pt-3 xshort:pt-2">
         <div
           className="absolute top-0 left-1/2 -translate-x-1/2 w-24 h-4 xshort:h-2.5 rounded-t-xl"
           style={{ backgroundColor: 'var(--accent-binder)' }}
@@ -52,9 +51,6 @@ export function PinUnlockScreen() {
         />
         <section className="paper-sheet p-6 xshort:p-4 text-center flex flex-col wide-short:grid wide-short:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] wide-short:gap-5 wide-short:items-center">
           <div className="flex flex-col items-center justify-center">
-            <div className="flex justify-center mb-3 xshort:mb-2">
-              <ClinicBuildingIcon className="w-14 h-14 xshort:w-10 xshort:h-10 clinic-emblem" />
-            </div>
             <h1
               className="text-[20px] sm:text-[22px] xshort:text-[18px] font-extrabold leading-tight tracking-tight"
               style={{ color: 'var(--text-primary)' }}

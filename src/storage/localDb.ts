@@ -33,10 +33,60 @@ function writeJson(key: string, value: unknown): boolean {
 
 export function loadItems(): InventoryItem[] {
   const stored = readJson<InventoryItem[]>(STORAGE_KEYS.items);
-  if (Array.isArray(stored) && stored.every((i) => i && typeof i.id === 'string' && typeof i.name === 'string')) {
-    return stored;
-  }
   const seeded = createSeedItems();
+  const expansionMarker = 'orogo_clinic_v1_seed_expanded_v2';
+  const batchMarker = 'orogo_clinic_v3_icons_batches';
+  if (Array.isArray(stored) && stored.every((i) => i && typeof i.id === 'string' && typeof i.name === 'string')) {
+    let next = stored;
+    let changed = false;
+    try {
+      if (!window.localStorage.getItem(expansionMarker)) {
+        const existingIds = new Set(next.map((item) => item.id));
+        const additions = seeded.filter((item) => !existingIds.has(item.id));
+        window.localStorage.setItem(expansionMarker, '1');
+        if (additions.length > 0) {
+          next = [...next, ...additions];
+          changed = true;
+        }
+      }
+      if (!window.localStorage.getItem(batchMarker)) {
+        const seedById = new Map(seeded.map((s) => [s.id, s]));
+        next = next.map((item) => {
+          const seed = seedById.get(item.id);
+          if (!seed) return item;
+          const updated: InventoryItem = { ...item };
+          if (!updated.iconId && seed.iconId) {
+            updated.iconId = seed.iconId;
+            changed = true;
+          }
+          if (
+            (!updated.expiryBatches || updated.expiryBatches.length === 0) &&
+            seed.expiryBatches &&
+            seed.expiryBatches.length > 0 &&
+            updated.quantity === seed.quantity
+          ) {
+            updated.expiryBatches = seed.expiryBatches;
+            updated.optionalExpiry = seed.optionalExpiry;
+            changed = true;
+          }
+          return updated;
+        });
+        window.localStorage.setItem(batchMarker, '1');
+      }
+    } catch {
+      // Ignore storage access issues
+    }
+    if (changed) {
+      writeJson(STORAGE_KEYS.items, next);
+    }
+    return next;
+  }
+  try {
+    window.localStorage.setItem(expansionMarker, '1');
+    window.localStorage.setItem(batchMarker, '1');
+  } catch {
+    // Ignore storage access issues
+  }
   writeJson(STORAGE_KEYS.items, seeded);
   return seeded;
 }
@@ -125,7 +175,10 @@ function openReceiptDb(): Promise<IDBDatabase | null> {
   });
 }
 
+const RECEIPTS_V2_MARKER = 'orogo_clinic_v2_realistic_receipts_seeded';
+
 export async function loadReceipts(): Promise<ParkedReceipt[]> {
+  const seeded = createSeedReceipts();
   const db = await openReceiptDb();
   if (db) {
     try {
@@ -136,19 +189,24 @@ export async function loadReceipts(): Promise<ParkedReceipt[]> {
         req.onsuccess = () => resolve((req.result as ParkedReceipt[]) || []);
         req.onerror = () => reject(req.error);
       });
-      if (records.length > 0) {
+      const v2Done = window.localStorage.getItem(RECEIPTS_V2_MARKER);
+      if (records.length > 0 && v2Done) {
         return records.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
       }
-      const seeded = createSeedReceipts();
-      const marker = window.localStorage.getItem('orogo_clinic_v1_receipts_seeded');
-      if (!marker) {
-        await saveReceipts(seeded);
+      if (!v2Done) {
+        const userCaptured = records.filter(
+          (r) => !r.id.startsWith('receipt-seed-')
+        );
+        const merged = [...userCaptured, ...seeded].sort((a, b) =>
+          b.createdAt.localeCompare(a.createdAt)
+        );
+        await saveReceipts(merged);
         try {
-          window.localStorage.setItem('orogo_clinic_v1_receipts_seeded', '1');
+          window.localStorage.setItem(RECEIPTS_V2_MARKER, '1');
         } catch {
           // Ignore quota errors on marker
         }
-        return seeded;
+        return merged;
       }
       return [];
     } catch {
@@ -157,12 +215,21 @@ export async function loadReceipts(): Promise<ParkedReceipt[]> {
   }
 
   const fallback = readJson<ParkedReceipt[]>(STORAGE_KEYS.receiptsFallback);
-  if (Array.isArray(fallback)) {
+  const v2Done = window.localStorage.getItem(RECEIPTS_V2_MARKER);
+  if (Array.isArray(fallback) && v2Done) {
     return fallback;
   }
-  const seeded = createSeedReceipts();
-  writeJson(STORAGE_KEYS.receiptsFallback, seeded);
-  return seeded;
+  const userCaptured = Array.isArray(fallback)
+    ? fallback.filter((r) => !r.id.startsWith('receipt-seed-'))
+    : [];
+  const merged = [...userCaptured, ...seeded];
+  writeJson(STORAGE_KEYS.receiptsFallback, merged);
+  try {
+    window.localStorage.setItem(RECEIPTS_V2_MARKER, '1');
+  } catch {
+    // Ignore storage issues
+  }
+  return merged;
 }
 
 export async function saveReceipts(receipts: ParkedReceipt[]): Promise<boolean> {

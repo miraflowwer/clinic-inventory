@@ -164,8 +164,9 @@ export function SettingsSheet() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-stretch wide-short:items-stretch justify-center sm:justify-end wide-short:justify-end p-0 overflow-hidden"
-      style={{ backgroundColor: 'rgba(27, 42, 74, 0.36)' }}
+      className={`fixed inset-0 z-50 flex items-end sm:items-stretch wide-short:items-stretch justify-center sm:justify-end wide-short:justify-end p-0 overflow-hidden ${
+        presence.isClosing ? 'animate-backdrop-dim-out' : 'animate-backdrop-dim-in'
+      }`}
       role="dialog"
       aria-modal="true"
       aria-label="Clinic settings"

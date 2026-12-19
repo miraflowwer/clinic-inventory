@@ -2,6 +2,14 @@ export type TrackingUnit = 'box' | 'bottle' | 'pack' | 'strip' | 'piece';
 
 export type ActiveTab = 'home' | 'receive' | 'shelf';
 
+export type InfoModalTab = 'about' | 'faq' | 'terms' | 'contact';
+
+export interface ExpiryBatch {
+  id: string;
+  quantity: number;
+  optionalExpiry?: string; // "MM/YYYY" only when user opts in
+}
+
 export interface ShelfSection {
   id: string;
   name: string;
@@ -16,7 +24,9 @@ export interface InventoryItem {
   quantity: number;
   minThreshold: number;
   barcodes: string[];
-  optionalExpiry?: string; // "MM/YYYY" only when user opts in
+  iconId?: string;
+  optionalExpiry?: string; // Earliest "MM/YYYY" across batches, or single optional expiry
+  expiryBatches?: ExpiryBatch[]; // Optional lot breakdown for duplicate items with different expiries
   updatedAt: string; // ISO timestamp
   lastCheckedDate?: string; // local "YYYY-MM-DD"
 }

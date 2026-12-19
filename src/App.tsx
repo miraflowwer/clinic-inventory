@@ -7,6 +7,7 @@ import { PinUnlockScreen } from './components/auth/PinUnlockScreen';
 import { ControlledDemoTour } from './components/demo/ControlledDemoTour';
 import { AppShell } from './components/layout/AppShell';
 import { PreviewInfoModal } from './components/layout/PreviewInfoModal';
+import { WaitingQueueDrawer } from './components/receive/WaitingQueueDrawer';
 import { SettingsSheet } from './components/settings/SettingsSheet';
 import { ClinicProvider, useClinic } from './context/ClinicContext';
 
@@ -19,6 +20,7 @@ function ClinicAppContent() {
 
   return (
     <AppShell>
+      <WaitingQueueDrawer />
       <ControlledDemoTour />
       <SettingsSheet />
       <PreviewInfoModal />

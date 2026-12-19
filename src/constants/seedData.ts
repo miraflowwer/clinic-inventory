@@ -1,3 +1,9 @@
+import slipSavedQuezonUrl from '../assets/slips/slip_saved_quezon.jpg';
+import slipSavedSugartowneUrl from '../assets/slips/slip_saved_sugartowne.jpg';
+import slipSavedSurgicalUrl from '../assets/slips/slip_saved_surgical.jpg';
+import slipWaitQuezonUrl from '../assets/slips/slip_wait_quezon.jpg';
+import slipWaitSugartowneUrl from '../assets/slips/slip_wait_sugartowne.jpg';
+import slipWaitSurgicalUrl from '../assets/slips/slip_wait_surgical.jpg';
 import type {
   ClinicSettings,
   InventoryItem,
@@ -5,54 +11,6 @@ import type {
   ShelfSection,
 } from '../types/inventory';
 import { DEFAULT_MIN_THRESHOLD, DEFAULT_PIN } from './config';
-
-function buildSampleReceiptSvgDataUrl(): string {
-  const svg = `
-<svg xmlns="http://www.w3.org/2000/svg" width="640" height="820" viewBox="0 0 640 820">
-  <rect width="640" height="820" fill="#ECE4D3"/>
-  <g filter="url(#shadow)">
-    <path d="M90 56 L550 56 L550 756 L532 742 L514 756 L496 742 L478 756 L460 742 L442 756 L424 742 L406 756 L388 742 L370 756 L352 742 L334 756 L316 742 L298 756 L280 742 L262 756 L244 742 L226 756 L208 742 L190 756 L172 742 L154 756 L136 742 L118 756 L100 742 L90 756 Z" fill="#FFFDF8" stroke="#D8CCB2" stroke-width="2"/>
-  </g>
-  <rect x="90" y="56" width="460" height="10" fill="#1F4E8C"/>
-  <text x="320" y="114" text-anchor="middle" font-family="system-ui, sans-serif" font-size="24" font-weight="800" fill="#1B2A4A">SUGARTOWNE MED SUPPLY</text>
-  <text x="320" y="142" text-anchor="middle" font-family="system-ui, sans-serif" font-size="15" fill="#526075">Delivery Slip #DS-2048</text>
-  <text x="320" y="166" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" fill="#526075">Morning Drop-off: 6:15 AM</text>
-  <line x1="126" y1="194" x2="514" y2="194" stroke="#E2D6BC" stroke-width="2" stroke-dasharray="6 6"/>
-  <text x="126" y="226" font-family="system-ui, sans-serif" font-size="14" font-weight="700" fill="#526075">SOLD TO</text>
-  <text x="126" y="252" font-family="system-ui, sans-serif" font-size="18" font-weight="700" fill="#1B2A4A">Orogo Surgical Medical Clinic</text>
-  <text x="126" y="276" font-family="system-ui, sans-serif" font-size="15" fill="#526075">Receiving counter (Pharmacy and Surgical)</text>
-  <line x1="126" y1="304" x2="514" y2="304" stroke="#1B2A4A" stroke-width="1.5"/>
-  <text x="126" y="334" font-family="system-ui, sans-serif" font-size="14" font-weight="700" fill="#526075">QTY</text>
-  <text x="206" y="334" font-family="system-ui, sans-serif" font-size="14" font-weight="700" fill="#526075">ITEM DESCRIPTION</text>
-  <text x="514" y="334" text-anchor="end" font-family="system-ui, sans-serif" font-size="14" font-weight="700" fill="#526075">UNIT</text>
-  <line x1="126" y1="348" x2="514" y2="348" stroke="#E2D6BC" stroke-width="1.5"/>
-  <rect x="122" y="366" width="396" height="86" rx="8" fill="#FEF3D6" opacity="0.6"/>
-  <text x="142" y="405" font-family="system-ui, sans-serif" font-size="24" font-weight="800" fill="#1B2A4A">4</text>
-  <text x="206" y="402" font-family="system-ui, sans-serif" font-size="19" font-weight="700" fill="#1B2A4A">Surgical Gloves (Medium)</text>
-  <text x="206" y="428" font-family="system-ui, sans-serif" font-size="14" fill="#526075">Code: 480001100101  Exp: 08/2028</text>
-  <text x="506" y="405" text-anchor="end" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#1B2A4A">boxes</text>
-  <rect x="122" y="472" width="396" height="86" rx="8" fill="#F0E6CE" opacity="0.55"/>
-  <text x="142" y="511" font-family="system-ui, sans-serif" font-size="24" font-weight="800" fill="#1B2A4A">2</text>
-  <text x="206" y="508" font-family="system-ui, sans-serif" font-size="19" font-weight="700" fill="#1B2A4A">Betadine Solution 60ml</text>
-  <text x="206" y="534" font-family="system-ui, sans-serif" font-size="14" fill="#526075">Code: 480001100103  Exp: 11/2027</text>
-  <text x="506" y="511" text-anchor="end" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#1B2A4A">bottles</text>
-  <line x1="126" y1="590" x2="514" y2="590" stroke="#E2D6BC" stroke-width="2" stroke-dasharray="6 6"/>
-  <text x="126" y="626" font-family="system-ui, sans-serif" font-size="16" font-weight="700" fill="#1B2A4A">Total line items: 2</text>
-  <text x="514" y="626" text-anchor="end" font-family="system-ui, sans-serif" font-size="16" font-weight="700" fill="#1B2A4A">Total units: 6</text>
-  <g transform="translate(126, 658)">
-    <rect x="0" y="0" width="210" height="52" rx="6" fill="none" stroke="#246B47" stroke-width="2.5" stroke-dasharray="4 2"/>
-    <text x="105" y="33" text-anchor="middle" font-family="system-ui, sans-serif" font-size="17" font-weight="800" fill="#246B47">RECEIVED AT DESK</text>
-  </g>
-  <text x="514" y="688" text-anchor="end" font-family="system-ui, sans-serif" font-size="14" fill="#526075">Checked by morning staff</text>
-  <defs>
-    <filter id="shadow" x="-5%" y="-2%" width="110%" height="108%">
-      <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#1B2A4A" flood-opacity="0.08"/>
-    </filter>
-  </defs>
-</svg>`.trim();
-
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-}
 
 export const DEFAULT_SECTIONS: ShelfSection[] = [
   { id: 'pharmacy', name: 'Pharmacy', order: 0 },
@@ -78,8 +36,13 @@ function getOffsetExpiryString(monthsAhead: number): string {
 
 export function createSeedItems(): InventoryItem[] {
   const nowIso = new Date().toISOString();
+  const expiredExpiry = getOffsetExpiryString(-1);
+  const thisMonthExpiry = getOffsetExpiryString(0);
   const soonExpiry = getOffsetExpiryString(1);
+  const twoMonthsExpiry = getOffsetExpiryString(2);
+  const laterExpiry = getOffsetExpiryString(14);
   return [
+    // Out of stock (5 items)
     {
       id: 'item-surgical-gloves-m',
       name: 'Surgical Gloves (Medium)',
@@ -88,6 +51,7 @@ export function createSeedItems(): InventoryItem[] {
       quantity: 0,
       minThreshold: 3,
       barcodes: ['480001100101'],
+      iconId: 'gloves',
       updatedAt: nowIso,
     },
     {
@@ -98,8 +62,44 @@ export function createSeedItems(): InventoryItem[] {
       quantity: 0,
       minThreshold: 4,
       barcodes: ['480001100102'],
+      iconId: 'gauze',
       updatedAt: nowIso,
     },
+    {
+      id: 'item-cefalexin-500',
+      name: 'Cefalexin 500mg',
+      sectionId: 'pharmacy',
+      unit: 'box',
+      quantity: 0,
+      minThreshold: 2,
+      barcodes: ['480001100204'],
+      iconId: 'tablet_strip',
+      updatedAt: nowIso,
+    },
+    {
+      id: 'item-face-masks',
+      name: 'Disposable Face Masks',
+      sectionId: 'supplies',
+      unit: 'box',
+      quantity: 0,
+      minThreshold: 3,
+      barcodes: ['480001100304'],
+      iconId: 'face_mask',
+      updatedAt: nowIso,
+    },
+    {
+      id: 'item-iodine-swabs',
+      name: 'Povidone-Iodine Swabs',
+      sectionId: 'surgical',
+      unit: 'pack',
+      quantity: 0,
+      minThreshold: 3,
+      barcodes: ['480001100105'],
+      iconId: 'swab_pack',
+      updatedAt: nowIso,
+    },
+
+    // Running low (6 items)
     {
       id: 'item-amoxicillin-500',
       name: 'Amoxicillin 500mg',
@@ -108,6 +108,7 @@ export function createSeedItems(): InventoryItem[] {
       quantity: 1,
       minThreshold: 3,
       barcodes: ['480001100201'],
+      iconId: 'tablet_strip',
       updatedAt: nowIso,
     },
     {
@@ -118,8 +119,55 @@ export function createSeedItems(): InventoryItem[] {
       quantity: 1,
       minThreshold: 3,
       barcodes: ['480001100301'],
+      iconId: 'alcohol_spray',
       updatedAt: nowIso,
     },
+    {
+      id: 'item-suture-nylon-30',
+      name: 'Suture Nylon 3-0',
+      sectionId: 'surgical',
+      unit: 'pack',
+      quantity: 1,
+      minThreshold: 3,
+      barcodes: ['480001100106'],
+      iconId: 'suture_pack',
+      updatedAt: nowIso,
+    },
+    {
+      id: 'item-ibuprofen-400',
+      name: 'Ibuprofen 400mg',
+      sectionId: 'pharmacy',
+      unit: 'strip',
+      quantity: 1,
+      minThreshold: 4,
+      barcodes: ['480001100205'],
+      iconId: 'pill_bottle',
+      updatedAt: nowIso,
+    },
+    {
+      id: 'item-saline-500',
+      name: 'Normal Saline 500ml',
+      sectionId: 'supplies',
+      unit: 'bottle',
+      quantity: 1,
+      minThreshold: 4,
+      barcodes: ['480001100305'],
+      iconId: 'saline_bag',
+      updatedAt: nowIso,
+    },
+    {
+      id: 'item-bandage-3in',
+      name: 'Bandage Roll 3 inch',
+      sectionId: 'surgical',
+      unit: 'pack',
+      quantity: 1,
+      minThreshold: 3,
+      barcodes: ['480001100107'],
+      iconId: 'bandage_roll',
+      updatedAt: nowIso,
+    },
+
+    // Expiring soon / expired (5 items — Paracetamol showcases multi-batch expiry breakdown)
     {
       id: 'item-paracetamol-500',
       name: 'Paracetamol 500mg',
@@ -128,9 +176,68 @@ export function createSeedItems(): InventoryItem[] {
       quantity: 6,
       minThreshold: 3,
       barcodes: ['480001100202'],
+      iconId: 'tablet_strip',
+      optionalExpiry: soonExpiry,
+      expiryBatches: [
+        { id: 'batch-para-1', quantity: 2, optionalExpiry: soonExpiry },
+        { id: 'batch-para-2', quantity: 4, optionalExpiry: laterExpiry },
+      ],
+      updatedAt: nowIso,
+    },
+    {
+      id: 'item-ors-sachets',
+      name: 'Oral Rehydration Salts',
+      sectionId: 'pharmacy',
+      unit: 'pack',
+      quantity: 5,
+      minThreshold: 2,
+      barcodes: ['480001100206'],
+      iconId: 'ors_sachet',
+      optionalExpiry: expiredExpiry,
+      expiryBatches: [
+        { id: 'batch-ors-1', quantity: 2, optionalExpiry: expiredExpiry },
+        { id: 'batch-ors-2', quantity: 3, optionalExpiry: laterExpiry },
+      ],
+      updatedAt: nowIso,
+    },
+    {
+      id: 'item-sanitizer-250',
+      name: 'Hand Sanitizer Gel 250ml',
+      sectionId: 'supplies',
+      unit: 'bottle',
+      quantity: 4,
+      minThreshold: 2,
+      barcodes: ['480001100306'],
+      iconId: 'sanitizer_pump',
+      optionalExpiry: thisMonthExpiry,
+      updatedAt: nowIso,
+    },
+    {
+      id: 'item-hydrocortisone-1',
+      name: 'Hydrocortisone Cream 1%',
+      sectionId: 'pharmacy',
+      unit: 'piece',
+      quantity: 3,
+      minThreshold: 2,
+      barcodes: ['480001100207'],
+      iconId: 'cream_tube',
       optionalExpiry: soonExpiry,
       updatedAt: nowIso,
     },
+    {
+      id: 'item-lidocaine-2',
+      name: 'Lidocaine 2% Vial',
+      sectionId: 'surgical',
+      unit: 'bottle',
+      quantity: 3,
+      minThreshold: 2,
+      barcodes: ['480001100108'],
+      iconId: 'vial',
+      optionalExpiry: twoMonthsExpiry,
+      updatedAt: nowIso,
+    },
+
+    // Well-stocked items (6 items)
     {
       id: 'item-betadine-60',
       name: 'Betadine Solution 60ml',
@@ -139,6 +246,7 @@ export function createSeedItems(): InventoryItem[] {
       quantity: 4,
       minThreshold: 2,
       barcodes: ['480001100103'],
+      iconId: 'bottle',
       updatedAt: nowIso,
     },
     {
@@ -149,6 +257,7 @@ export function createSeedItems(): InventoryItem[] {
       quantity: 5,
       minThreshold: 2,
       barcodes: ['480001100104'],
+      iconId: 'syringe',
       updatedAt: nowIso,
     },
     {
@@ -159,6 +268,7 @@ export function createSeedItems(): InventoryItem[] {
       quantity: 3,
       minThreshold: 2,
       barcodes: ['480001100302'],
+      iconId: 'bandage_roll',
       updatedAt: nowIso,
     },
     {
@@ -169,6 +279,7 @@ export function createSeedItems(): InventoryItem[] {
       quantity: 4,
       minThreshold: 2,
       barcodes: ['480001100203'],
+      iconId: 'tablet_strip',
       updatedAt: nowIso,
     },
     {
@@ -179,6 +290,18 @@ export function createSeedItems(): InventoryItem[] {
       quantity: 5,
       minThreshold: 2,
       barcodes: ['480001100303'],
+      iconId: 'cotton_balls',
+      updatedAt: nowIso,
+    },
+    {
+      id: 'item-exam-gloves-s',
+      name: 'Examination Gloves (Small)',
+      sectionId: 'supplies',
+      unit: 'box',
+      quantity: 4,
+      minThreshold: 2,
+      barcodes: ['480001100307'],
+      iconId: 'gloves',
       updatedAt: nowIso,
     },
   ];
@@ -186,36 +309,122 @@ export function createSeedItems(): InventoryItem[] {
 
 export function createSeedReceipts(): ParkedReceipt[] {
   const now = Date.now();
-  const earlierIso = new Date(now - 1000 * 60 * 60 * 24).toISOString();
+  const min = 60 * 1000;
+  const hour = 60 * min;
+  const day = 24 * hour;
+
   return [
+    // 3 Waiting receipts (photorealistic slips on clinic counters)
     {
-      id: 'receipt-seed-1',
-      createdAt: new Date(now).toISOString(),
-      imageDataUrl: buildSampleReceiptSvgDataUrl(),
-      label: 'Sample delivery slip',
+      id: 'receipt-seed-wait-1',
+      createdAt: new Date(now - 22 * min).toISOString(),
+      imageDataUrl: slipWaitSugartowneUrl,
+      label: 'Sugartowne Med #DS-2048',
       status: 'pending',
     },
     {
-      id: 'receipt-seed-2',
-      createdAt: earlierIso,
-      loggedAt: earlierIso,
-      imageDataUrl: buildSampleReceiptSvgDataUrl(),
-      label: 'Yesterday delivery',
+      id: 'receipt-seed-wait-2',
+      createdAt: new Date(now - 1 * hour - 15 * min).toISOString(),
+      imageDataUrl: slipWaitQuezonUrl,
+      label: 'Quezon Pharma #DR-1184',
+      status: 'pending',
+    },
+    {
+      id: 'receipt-seed-wait-3',
+      createdAt: new Date(now - 2 * hour - 40 * min).toISOString(),
+      imageDataUrl: slipWaitSurgicalUrl,
+      label: 'Metro Surgical #SI-4412',
+      status: 'pending',
+    },
+
+    // 3 Saved receipts (logged archive with photorealistic stamped slips)
+    {
+      id: 'receipt-seed-saved-1',
+      createdAt: new Date(now - 1 * day).toISOString(),
+      loggedAt: new Date(now - 1 * day + 35 * min).toISOString(),
+      imageDataUrl: slipSavedSugartowneUrl,
+      label: 'Sugartowne Med #DS-2019',
       status: 'logged',
       loggedItems: [
         {
-          itemId: 'item-surgical-gloves-m',
-          name: 'Surgical Gloves (Medium)',
-          unit: 'box',
-          quantity: 4,
-          optionalExpiry: '08/2028',
+          itemId: 'item-alcohol-70',
+          name: 'Alcohol 70% 500ml',
+          unit: 'bottle',
+          quantity: 6,
+          optionalExpiry: '09/2028',
         },
         {
-          itemId: 'item-betadine-60',
-          name: 'Betadine Solution 60ml',
-          unit: 'bottle',
-          quantity: 2,
+          itemId: 'item-face-masks',
+          name: 'Disposable Face Masks',
+          unit: 'box',
+          quantity: 5,
+        },
+        {
+          itemId: 'item-micropore-1in',
+          name: 'Micropore Tape 1 inch',
+          unit: 'box',
+          quantity: 4,
+        },
+      ],
+    },
+    {
+      id: 'receipt-seed-saved-2',
+      createdAt: new Date(now - 3 * day).toISOString(),
+      loggedAt: new Date(now - 3 * day + 50 * min).toISOString(),
+      imageDataUrl: slipSavedQuezonUrl,
+      label: 'Quezon Pharma #DR-1140',
+      status: 'logged',
+      loggedItems: [
+        {
+          itemId: 'item-amoxicillin-500',
+          name: 'Amoxicillin 500mg',
+          unit: 'box',
+          quantity: 3,
+          optionalExpiry: '04/2028',
+        },
+        {
+          itemId: 'item-paracetamol-500',
+          name: 'Paracetamol 500mg',
+          unit: 'box',
+          quantity: 5,
           optionalExpiry: '11/2027',
+        },
+        {
+          itemId: 'item-ors-sachets',
+          name: 'Oral Rehydration Salts',
+          unit: 'pack',
+          quantity: 4,
+          optionalExpiry: '02/2028',
+        },
+      ],
+    },
+    {
+      id: 'receipt-seed-saved-3',
+      createdAt: new Date(now - 6 * day).toISOString(),
+      loggedAt: new Date(now - 6 * day + 42 * min).toISOString(),
+      imageDataUrl: slipSavedSurgicalUrl,
+      label: 'Metro Surgical #SI-4380',
+      status: 'logged',
+      loggedItems: [
+        {
+          itemId: 'item-gauze-4x4',
+          name: 'Sterile Gauze Pads 4x4',
+          unit: 'pack',
+          quantity: 6,
+        },
+        {
+          itemId: 'item-syringes-3cc',
+          name: 'Disposable Syringes 3cc',
+          unit: 'box',
+          quantity: 4,
+          optionalExpiry: '07/2029',
+        },
+        {
+          itemId: 'item-suture-nylon-30',
+          name: 'Suture Nylon 3-0',
+          unit: 'pack',
+          quantity: 3,
+          optionalExpiry: '05/2028',
         },
       ],
     },

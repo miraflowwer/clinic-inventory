@@ -128,6 +128,16 @@ export function buildCameraConstraintSteps(
   ];
 }
 
+export function isCameraPermissionError(err: unknown): boolean {
+  const name =
+    err instanceof DOMException || err instanceof Error ? err.name : '';
+  return (
+    name === 'NotAllowedError' ||
+    name === 'PermissionDeniedError' ||
+    name === 'SecurityError'
+  );
+}
+
 export async function acquireCameraWithBackDefault(
   deviceId: string | null,
   facingMode: CameraFacing
@@ -159,6 +169,9 @@ export async function acquireCameraWithBackDefault(
       return { stream, usedBackFallback, resolvedFacing };
     } catch (err) {
       lastError = err;
+      if (isCameraPermissionError(err)) {
+        throw err;
+      }
     }
   }
 

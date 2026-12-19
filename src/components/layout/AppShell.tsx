@@ -36,10 +36,9 @@ export function AppShell({
     items,
     pendingReceipts,
     activeTab,
-    tabDirection,
     setActiveTab,
     setSettingsOpen,
-    setPreviewInfoOpen,
+    setInfoModalTab,
     notice,
     dismissNotice,
     undoAvailable,
@@ -79,11 +78,6 @@ export function AppShell({
   const wideRightTab: 'receive' | 'shelf' = activeTab === 'shelf' ? 'shelf' : 'receive';
   const activeTabIndex = TABS.findIndex((t) => t.id === activeTab);
   const splitTabIndex = wideRightTab === 'shelf' ? 1 : 0;
-  const viewAnimClass = isDemoActive
-    ? ''
-    : tabDirection === 'forward'
-      ? 'animate-view-forward'
-      : 'animate-view-back';
   const activeNotice = notice ?? cachedNotice;
 
   return (
@@ -97,27 +91,54 @@ export function AppShell({
         }}
       >
         <div className="max-w-[1400px] mx-auto flex items-center justify-between gap-2 sm:gap-3">
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
             <p
               className="hidden nav-single:block text-[12px] sm:text-[13px] xshort:text-[12px] leading-snug truncate"
               style={{ color: 'var(--text-muted)' }}
             >
               Public preview: sample counts and shelves only.
             </p>
-            <p
-              className="hidden nav-two-row:block text-[12px] leading-snug truncate"
-              style={{ color: 'var(--text-muted)' }}
+            <span
+              className="hidden nav-single:inline text-[12px] select-none"
+              style={{ color: 'var(--border-hairline)' }}
+              aria-hidden="true"
             >
-              Sample preview
-            </p>
-            <button
-              type="button"
-              onClick={() => setPreviewInfoOpen(true)}
-              className="min-h-[32px] nav-two-row:min-h-[36px] px-1 text-[12px] sm:text-[13px] xshort:text-[12px] font-semibold whitespace-nowrap shrink-0 underline underline-offset-2 clinic-transition-press cursor-pointer"
-              style={{ color: 'var(--accent-secondary)' }}
-            >
-              About
-            </button>
+              ·
+            </span>
+            <nav aria-label="Demo information" className="flex items-center gap-2 sm:gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={() => setInfoModalTab('about')}
+                className="min-h-[32px] nav-two-row:min-h-[36px] px-0.5 text-[12px] sm:text-[13px] xshort:text-[12px] font-semibold whitespace-nowrap shrink-0 underline underline-offset-2 transition-colors duration-150 hover:opacity-75 cursor-pointer"
+                style={{ color: 'var(--accent-secondary)' }}
+              >
+                About
+              </button>
+              <button
+                type="button"
+                onClick={() => setInfoModalTab('faq')}
+                className="min-h-[32px] nav-two-row:min-h-[36px] px-0.5 text-[12px] sm:text-[13px] xshort:text-[12px] font-semibold whitespace-nowrap shrink-0 underline underline-offset-2 transition-colors duration-150 hover:opacity-75 cursor-pointer"
+                style={{ color: 'var(--accent-secondary)' }}
+              >
+                FAQ
+              </button>
+              <button
+                type="button"
+                onClick={() => setInfoModalTab('terms')}
+                className="min-h-[32px] nav-two-row:min-h-[36px] px-0.5 text-[12px] sm:text-[13px] xshort:text-[12px] font-semibold whitespace-nowrap shrink-0 underline underline-offset-2 transition-colors duration-150 hover:opacity-75 cursor-pointer"
+                style={{ color: 'var(--accent-secondary)' }}
+              >
+                Terms
+              </button>
+              <button
+                type="button"
+                onClick={() => setInfoModalTab('contact')}
+                className="min-h-[32px] nav-two-row:min-h-[36px] px-0.5 text-[12px] sm:text-[13px] xshort:text-[12px] font-semibold whitespace-nowrap shrink-0 underline underline-offset-2 transition-colors duration-150 hover:opacity-75 cursor-pointer"
+                style={{ color: 'var(--accent-secondary)' }}
+              >
+                Contact
+              </button>
+            </nav>
           </div>
 
           {/* Portrait phone utility actions (moves Demo & Settings out of the bottom thumb bar) */}
@@ -226,8 +247,7 @@ export function AppShell({
       <main className="order-4 flex-1 w-full max-w-[1400px] mx-auto px-2.5 sm:px-5 lg:px-7 pt-1.5 sm:pt-2 xshort:pt-1 pb-1.5 sm:pb-2.5 xshort:pb-1 flex flex-col min-h-0 overflow-hidden">
         {/* Mobile, Landscape Phone & Tablet Portrait single-column (< 900px) */}
         <div
-          key={activeTab}
-          className={`flex-1 w-full max-w-[720px] wide-short:max-w-[860px] mx-auto flex flex-col min-h-0 overflow-hidden min-[900px]:hidden ${viewAnimClass}`}
+          className="flex-1 w-full max-w-[720px] wide-short:max-w-[860px] mx-auto flex flex-col min-h-0 overflow-hidden min-[900px]:hidden"
         >
           {activeTab === 'home' && <RestockRadar />}
           {activeTab === 'receive' && <ReceiveView />}
@@ -239,10 +259,7 @@ export function AppShell({
           <aside className="min-h-0 flex flex-col overflow-hidden" aria-label="Low stock list">
             <RestockRadar compact={false} />
           </aside>
-          <div
-            key={wideRightTab}
-            className={`min-h-0 flex flex-col overflow-hidden ${viewAnimClass}`}
-          >
+          <div className="min-h-0 flex flex-col overflow-hidden">
             {wideRightTab === 'receive' ? <ReceiveView /> : <ShelfCheckView />}
           </div>
         </div>
