@@ -64,9 +64,9 @@ cd clinic-inventory
 ### Decide what to reorder
 
 <p align="center">
-  <a href="https://miraflowwer.github.io/clinic-inventory/"><img src="docs/assets/stock.gif" width="900" alt="The cursor closes Running low and opens Expiring soon." /></a>
+  <a href="https://miraflowwer.github.io/clinic-inventory/"><img src="docs/assets/stock.gif" width="900" alt="Scroll through stock alerts and expand Running low and Expiring soon." /></a>
 </p>
-<p align="center"><em>Collapse Running low to bring the expiry list into view while keeping empty shelves visible.</em></p>
+<p align="center"><em>Check how much stock is left, then scroll down to see which batches expire next.</em></p>
 
 ### Pick up a delivery after an interruption
 
