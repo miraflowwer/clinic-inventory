@@ -9,8 +9,8 @@
 </p>
 
 <p align="center">
-  <strong>Planning a system for your clinic or organization?</strong><br />
-  <a href="https://miraflowwer.github.io/clinic-inventory/">Open the demo and choose Contact</a> to discuss your stock checks, approval steps, and reporting needs with Gabriel Ardee Laraño.
+  <strong>Interested in a similar system for your business?</strong><br />
+  Email me at <a href="mailto:devflowwer@gmail.com">devflowwer@gmail.com</a> to discuss how your team manages inventory.
 </p>
 
 <p align="center">
@@ -71,7 +71,7 @@ cd clinic-inventory
 ### Pick up a delivery after an interruption
 
 <p align="center">
-  <a href="https://miraflowwer.github.io/clinic-inventory/"><img src="docs/assets/slips.gif" width="900" alt="The waiting queue opens a receipt beside the stock entry form." /></a>
+  <a href="https://miraflowwer.github.io/clinic-inventory/"><img src="docs/assets/slips.gif" width="900" alt="Open a waiting receipt, zoom in and add one unit of sterile gauze to the draft." /></a>
 </p>
 <p align="center"><em>Open the next waiting slip and zoom into the supplier’s photo while entering stock on the same screen.</em></p>
 
@@ -81,7 +81,7 @@ At Orogo Surgical Medical Clinic, the morning shift ran from 6 a.m. to noon. A s
 
 During 30 days at the clinic, I saw how much the team already learned from a quick look at the shelves. I kept that rhythm in the software. Staff can photograph a delivery now, enter it later, and see which items still need attention before the next supply run.
 
-**For organizations evaluating a rollout**, the demo models one shared device. If you need branch-level stock, sign-offs, or central reporting, use **Contact** in the [app header](https://miraflowwer.github.io/clinic-inventory/) to describe who receives stock and who approves orders. Those requirements would shape a custom implementation.
+The demo runs on one shared device. If you need to track stock across branches, approve orders, or combine reports, [email me](mailto:devflowwer@gmail.com) and tell me how your team handles deliveries today.
 
 ## What I learned
 
