@@ -64,9 +64,9 @@ cd clinic-inventory
 ### Decide what to reorder
 
 <p align="center">
-  <a href="https://miraflowwer.github.io/clinic-inventory/"><img src="docs/assets/stock.gif" width="900" alt="Stock groups expand to show low counts and expiry dates." /></a>
+  <a href="https://miraflowwer.github.io/clinic-inventory/"><img src="docs/assets/stock.gif" width="900" alt="The cursor closes Running low and opens Expiring soon." /></a>
 </p>
-<p align="center"><em>Check empty shelves first, then open the low-stock and expiry groups before copying the restock list.</em></p>
+<p align="center"><em>Collapse Running low to bring the expiry list into view while keeping empty shelves visible.</em></p>
 
 ### Pick up a delivery after an interruption
 
@@ -82,6 +82,12 @@ At Orogo Surgical Medical Clinic, the morning shift ran from 6 a.m. to noon. A s
 During 30 days at the clinic, I saw how much the team already learned from a quick look at the shelves. I kept that rhythm in the software. Staff can photograph a delivery now, enter it later, and see which items still need attention before the next supply run.
 
 **For organizations evaluating a rollout**, the demo models one shared device. If you need branch-level stock, sign-offs, or central reporting, use **Contact** in the [app header](https://miraflowwer.github.io/clinic-inventory/) to describe who receives stock and who approves orders. Those requirements would shape a custom implementation.
+
+## What I learned
+
+I initially treated receiving a delivery as one task. Watching the morning shift showed me that taking the boxes and checking every line on the slip can happen hours apart. A photo lets someone get back to work quickly, but it also creates a loose end. That’s why I put the number of waiting receipts on the home screen and made each slip reopen beside the stock form.
+
+Keeping the records on a shared tablet made it possible to work through a Wi-Fi outage. I also had to think about what happens when that tablet gets replaced. A downloadable backup and a way to restore it became part of the handover.
 
 ## Design and Architecture
 
