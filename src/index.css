@@ -1,0 +1,1203 @@
+@import "tailwindcss";
+
+@custom-variant narrow (@media (max-width: 374px));
+@custom-variant short (@media (max-height: 680px));
+@custom-variant xshort (@media (max-height: 500px));
+@custom-variant tinyh (@media (max-height: 380px));
+@custom-variant wide-short (@media (max-height: 520px) and (min-width: 560px));
+@custom-variant nav-single (@media (min-width: 640px), (min-width: 480px) and (max-height: 500px));
+@custom-variant nav-two-row (@media (max-width: 639px) and (min-height: 501px), (max-width: 479px));
+@custom-variant tablet-portrait (@media (min-width: 600px) and (max-width: 1024px) and (orientation: portrait));
+
+:root {
+  /* Palette: Tactile Clinic Notebook */
+  --bg-page: #F6EEDB;
+  --bg-surface: #FFFDF8;
+  --bg-surface-subtle: #F0E6CE;
+  --accent-binder: #A67C52;
+  --text-primary: #1B2A4A;
+  --text-muted: #526075;
+  --border-hairline: #E2D6BC;
+  --accent-primary: #F2B441;
+  --accent-primary-hover: #E2A22E;
+  --accent-secondary: #1F4E8C;
+  --accent-secondary-hover: #173D70;
+  --status-empty: #B83227;
+  --status-empty-tint: #FBE9E7;
+  --status-low: #9A5B00;
+  --status-low-tint: #FEF3D6;
+  --status-ok: #246B47;
+  --status-ok-tint: #E6F3EC;
+
+  /* Typography: strict 2-font system */
+  --font-display: 'Nunito', system-ui, -apple-system, sans-serif;
+  --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+
+  /* Strict 3-size body scale */
+  --text-heading: 1.125rem;
+  --text-body: 1rem;
+  --text-sm: 0.875rem;
+
+  /* Motion tokens: 3.0x base duration (2x slower than previous 1.5x) */
+  --ease-clinic: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.22, 1.15, 0.36, 1);
+  --ease-soft: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 0.9, 0.4);
+  --dur-fast: 720ms;
+  --dur-med: 1260ms;
+  --dur-slow: 1680ms;
+  --dur-press: 270ms;
+  --dur-hold: 960ms;
+}
+
+@layer base {
+  html {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+    background-color: var(--bg-page);
+    color: var(--text-primary);
+    font-family: var(--font-body);
+    font-size: 16px;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-size-adjust: 100%;
+  }
+
+  body,
+  #root {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+    background-color: var(--bg-page);
+    color: var(--text-primary);
+    /* Subtle 3% warm stationery grain */
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.032'/%3E%3C/svg%3E");
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  button, input, select, textarea {
+    font-family: var(--font-body);
+  }
+
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  a:focus-visible {
+    outline: 2px solid var(--accent-secondary);
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.type-heading {
+  font-size: var(--text-heading);
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+}
+
+.type-body {
+  font-size: var(--text-body);
+  line-height: 1.5;
+}
+
+.type-sm {
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+/* Tactile stationery paper sheet */
+.paper-sheet {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: 18px;
+  box-shadow: 0 2px 10px rgba(27, 42, 74, 0.045);
+}
+
+/* Soft bottom scroll fade cue inside sheets */
+.clinic-scroll-fade {
+  position: relative;
+}
+
+.clinic-scroll-fade::after {
+  content: '';
+  position: sticky;
+  display: block;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 16px;
+  margin-top: -16px;
+  pointer-events: none;
+  background: linear-gradient(to top, rgba(255, 253, 248, 0.72) 0%, rgba(255, 253, 248, 0) 100%);
+}
+
+/* Explicit property transitions (never transition: all) */
+.clinic-transition-colors {
+  transition-property: background-color, border-color, color;
+  transition-duration: var(--dur-fast);
+  transition-timing-function: var(--ease-clinic);
+}
+
+.clinic-transition-press {
+  transition-property: transform, background-color, border-color, color, opacity, box-shadow;
+  transition-duration: var(--dur-fast);
+  transition-timing-function: var(--ease-clinic);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.clinic-transition-press:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.clinic-transition-press:active:not(:disabled) {
+  transform: translateY(0.5px) scale(0.95);
+  transition-duration: var(--dur-press);
+}
+
+/* Tactile press-and-hold stepper buttons */
+.clinic-stepper-btn {
+  position: relative;
+  overflow: hidden;
+  transition-property: transform, background-color, border-color, color, box-shadow, opacity;
+  transition-duration: var(--dur-fast);
+  transition-timing-function: var(--ease-spring);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.clinic-stepper-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(circle at center, rgba(242, 180, 65, 0.34) 0%, rgba(242, 180, 65, 0) 72%);
+  opacity: 0;
+  transform: scale(0.45);
+  transition-property: opacity, transform;
+  transition-duration: var(--dur-med);
+  transition-timing-function: var(--ease-soft);
+  pointer-events: none;
+}
+
+.clinic-stepper-btn:hover:not(:disabled) {
+  background-color: var(--bg-surface-subtle);
+  border-color: rgba(166, 124, 82, 0.55);
+  transform: translateY(-1px);
+}
+
+.clinic-stepper-btn:active:not(:disabled),
+.clinic-stepper-btn[data-holding="true"]:not(:disabled) {
+  transform: translateY(1px) scale(0.92);
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px rgba(242, 180, 65, 0.24), inset 0 1px 3px rgba(27, 42, 74, 0.12);
+  transition-duration: var(--dur-press);
+}
+
+.clinic-stepper-btn[data-holding="true"]:not(:disabled)::after {
+  opacity: 1;
+  transform: scale(1.25);
+  transition-duration: var(--dur-hold);
+}
+
+.clinic-stepper-btn[data-tapped="true"] > svg {
+  animation: iconTapPop 720ms var(--ease-spring) both;
+}
+
+/* Tactile numeric keypad buttons (PIN & shelf count) */
+.clinic-key-press {
+  transition-property: transform, background-color, border-color, color, box-shadow;
+  transition-duration: var(--dur-fast);
+  transition-timing-function: var(--ease-spring);
+  box-shadow: 0 2px 0 rgba(27, 42, 74, 0.06);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.clinic-key-press:hover:not(:disabled) {
+  background-color: var(--bg-surface-subtle);
+  transform: translateY(-1px);
+  box-shadow: 0 3px 0 rgba(27, 42, 74, 0.08);
+}
+
+.clinic-key-press:active:not(:disabled) {
+  transform: translateY(1.5px) scale(0.94);
+  background-color: var(--status-low-tint);
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 2px rgba(242, 180, 65, 0.25);
+  transition-duration: var(--dur-press);
+}
+
+/* Tactile primary CTA glow/lift */
+.clinic-cta {
+  transition-property: transform, background-color, color, box-shadow, opacity;
+  transition-duration: var(--dur-fast);
+  transition-timing-function: var(--ease-spring);
+  box-shadow: 0 2px 0 rgba(27, 42, 74, 0.12), 0 4px 12px rgba(242, 180, 65, 0.2);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.clinic-cta:hover:not(:disabled) {
+  transform: translateY(-1.5px);
+  box-shadow: 0 3px 0 rgba(27, 42, 74, 0.14), 0 8px 18px rgba(242, 180, 65, 0.28);
+}
+
+.clinic-cta:active:not(:disabled) {
+  transform: translateY(1.5px) scale(0.965);
+  box-shadow: 0 1px 0 rgba(27, 42, 74, 0.1), 0 0 0 3px rgba(242, 180, 65, 0.22);
+  transition-duration: 256ms;
+}
+
+.clinic-transition-sheet {
+  transition-property: transform, opacity;
+  transition-duration: var(--dur-med);
+  transition-timing-function: var(--ease-clinic);
+}
+
+/* Sliding active pill inside connected segmented controls */
+.clinic-segment-pill {
+  will-change: transform, width;
+}
+
+.clinic-segment-pill-ready {
+  transition-property: transform, width;
+  transition-duration: var(--dur-med);
+  transition-timing-function: var(--ease-spring);
+}
+
+/* Interactive row feel */
+.clinic-row-interactive {
+  transition-property: background-color, transform, border-color, box-shadow;
+  transition-duration: var(--dur-fast);
+  transition-timing-function: var(--ease-clinic);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.clinic-row-interactive:hover {
+  background-color: rgba(240, 230, 206, 0.45);
+}
+
+.clinic-row-interactive:active {
+  transform: scale(0.986);
+  background-color: rgba(240, 230, 206, 0.72);
+  transition-duration: var(--dur-press);
+}
+
+.clinic-row-interactive .row-chevron {
+  transition-property: transform;
+  transition-duration: var(--dur-fast);
+  transition-timing-function: var(--ease-spring);
+}
+
+.clinic-row-interactive:hover .row-chevron {
+  transform: translateX(4px);
+}
+
+/* Interactive icon nudges */
+.clinic-icon-spin:hover .icon-gear {
+  transform: rotate(45deg);
+}
+
+.icon-gear {
+  transition-property: transform;
+  transition-duration: var(--dur-med);
+  transition-timing-function: var(--ease-spring);
+}
+
+.clinic-icon-nudge:hover .icon-play {
+  transform: scale(1.16) translateX(1.5px);
+}
+
+.icon-play {
+  transition-property: transform;
+  transition-duration: var(--dur-fast);
+  transition-timing-function: var(--ease-spring);
+}
+
+.clinic-icon-plus:hover .icon-plus {
+  transform: rotate(90deg);
+}
+
+.icon-plus {
+  transition-property: transform;
+  transition-duration: var(--dur-med);
+  transition-timing-function: var(--ease-spring);
+}
+
+.clinic-icon-close:hover .icon-x {
+  transform: rotate(90deg);
+}
+
+.icon-x {
+  transition-property: transform;
+  transition-duration: var(--dur-fast);
+  transition-timing-function: var(--ease-spring);
+}
+
+.clinic-icon-lift:hover .icon-copy,
+.clinic-icon-lift:hover .icon-share,
+.clinic-icon-lift:hover .icon-receipt {
+  transform: translateY(-1.5px) scale(1.08);
+}
+
+.clinic-icon-lift:hover .icon-barcode {
+  transform: scaleX(1.08);
+}
+
+.icon-copy,
+.icon-share,
+.icon-receipt,
+.icon-barcode {
+  transition-property: transform;
+  transition-duration: var(--dur-fast);
+  transition-timing-function: var(--ease-spring);
+}
+
+.clinic-trash-hover:hover:not(:disabled) {
+  color: var(--status-empty);
+  background-color: var(--status-empty-tint);
+  transform: scale(1.06);
+}
+
+.clinic-trash-hover:hover:not(:disabled) > svg {
+  animation: trashWiggle 1040ms var(--ease-spring) both;
+}
+
+.clinic-trash-hover {
+  transition-property: color, background-color, transform;
+  transition-duration: var(--dur-fast);
+  transition-timing-function: var(--ease-clinic);
+}
+
+/* Smooth focus lift for search/text inputs */
+.clinic-input {
+  transition-property: border-color, box-shadow, background-color, transform;
+  transition-duration: var(--dur-fast);
+  transition-timing-function: var(--ease-clinic);
+}
+
+.clinic-input:focus {
+  border-color: var(--accent-secondary);
+  box-shadow: 0 0 0 3px rgba(31, 78, 140, 0.12);
+  outline: none;
+}
+
+/* Sliding toggle knob */
+.clinic-toggle-track {
+  transition-property: background-color, border-color, box-shadow;
+  transition-duration: var(--dur-fast);
+  transition-timing-function: var(--ease-clinic);
+}
+
+.clinic-toggle-track:active {
+  box-shadow: 0 0 0 3px rgba(31, 78, 140, 0.16);
+}
+
+.clinic-toggle-track:active .clinic-toggle-knob {
+  scale: 1.08 0.94;
+}
+
+.clinic-toggle-knob {
+  transition-property: transform, scale;
+  transition-duration: var(--dur-med);
+  transition-timing-function: var(--ease-spring);
+}
+
+/* ----------------------------------------------------------- */
+/* Keyframe animations (3.0x base / 2x slower than 1.5x)       */
+/* ----------------------------------------------------------- */
+
+@keyframes iconTapPop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(0.76);
+  }
+  75% {
+    transform: scale(1.18);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes trashWiggle {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-10deg);
+  }
+  65% {
+    transform: rotate(8deg);
+  }
+}
+
+/* View / tab panel entrance */
+@keyframes viewEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) scale(0.986);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes viewSlideForward {
+  0% {
+    opacity: 0;
+    transform: translate3d(26px, 4px, 0) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes viewSlideBack {
+  0% {
+    opacity: 0;
+    transform: translate3d(-26px, 4px, 0) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-view-enter {
+  animation: viewEnter 1380ms var(--ease-soft) backwards;
+}
+
+.animate-view-forward {
+  animation: viewSlideForward 1380ms var(--ease-soft) backwards;
+}
+
+.animate-view-back {
+  animation: viewSlideBack 1380ms var(--ease-soft) backwards;
+}
+
+/* Staggered list item entrance & exit */
+@keyframes rowEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes rowExit {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-28px, 0, 0) scale(0.96);
+  }
+}
+
+.animate-row-enter {
+  animation: rowEnter 1080ms var(--ease-soft) both;
+}
+
+.animate-row-exit {
+  animation: rowExit 840ms var(--ease-exit) forwards;
+  pointer-events: none;
+}
+
+/* Item added / bumped subtle amber flash */
+@keyframes itemAddedFlash {
+  0% {
+    background-color: rgba(242, 180, 65, 0.34);
+    transform: scale(1.012);
+  }
+  50% {
+    background-color: rgba(242, 180, 65, 0.14);
+    transform: scale(1);
+  }
+  100% {
+    background-color: transparent;
+    transform: scale(1);
+  }
+}
+
+.animate-item-added {
+  animation: itemAddedFlash 1800ms var(--ease-clinic) both;
+}
+
+/* Row count bump feedback when tapping or holding -/+ */
+@keyframes rowBumpUp {
+  0% {
+    transform: translateY(0);
+  }
+  30% {
+    transform: translateY(-2px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+@keyframes rowBumpDown {
+  0% {
+    transform: translateY(0);
+  }
+  30% {
+    transform: translateY(2px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+.animate-row-bump-up {
+  animation: rowBumpUp 840ms var(--ease-spring) both;
+}
+
+.animate-row-bump-down {
+  animation: rowBumpDown 840ms var(--ease-spring) both;
+}
+
+/* Slide-down banner / dropdown / scanner panel + matching exit */
+@keyframes slideDownIn {
+  0% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes slideUpOut {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.98);
+  }
+}
+
+.animate-slide-down {
+  animation: slideDownIn 1020ms var(--ease-soft) both;
+}
+
+.animate-slide-up-exit {
+  animation: slideUpOut 720ms var(--ease-exit) forwards;
+  pointer-events: none;
+}
+
+@keyframes bannerSlideUpExit {
+  0% {
+    opacity: 1;
+    max-height: 48px;
+    transform: translate3d(0, 0, 0);
+    padding-top: 0.375rem;
+    padding-bottom: 0.375rem;
+    border-bottom-width: 1px;
+  }
+  100% {
+    opacity: 0;
+    max-height: 0;
+    transform: translate3d(0, -100%, 0);
+    padding-top: 0;
+    padding-bottom: 0;
+    border-bottom-width: 0;
+  }
+}
+
+.animate-banner-slide-up-exit {
+  overflow: hidden;
+  animation: bannerSlideUpExit var(--dur-med) var(--ease-clinic) forwards;
+  pointer-events: none;
+}
+
+/* Pop-in and exit for cards, inline confirm dialogs */
+@keyframes cardPop {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.962);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes cardFadeOut {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.965);
+  }
+}
+
+.animate-card-pop {
+  animation: cardPop 1320ms var(--ease-soft) both;
+}
+
+.animate-card-exit {
+  animation: cardFadeOut 840ms var(--ease-exit) forwards;
+  pointer-events: none;
+}
+
+/* Check / icon swap confirmation pop */
+@keyframes checkPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.58) rotate(-14deg);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.12) rotate(3deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+.animate-check-pop {
+  animation: checkPop 1200ms var(--ease-spring) both;
+}
+
+/* Tab icon spring activation */
+@keyframes tabIconBounce {
+  0% {
+    transform: scale(1);
+  }
+  38% {
+    transform: scale(0.86) translateY(1.5px);
+  }
+  72% {
+    transform: scale(1.14) translateY(-2.5px);
+  }
+  100% {
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-tab-bounce {
+  animation: tabIconBounce 1260ms var(--ease-spring) both;
+}
+
+/* Modal / sheet entrances and exits */
+@keyframes backdropFade {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes backdropFadeOut {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.animate-backdrop-fade {
+  animation: backdropFade 1020ms var(--ease-soft) both;
+}
+
+.animate-backdrop-exit {
+  animation: backdropFadeOut 840ms var(--ease-exit) forwards;
+  pointer-events: none;
+}
+
+@keyframes sheetSlideUp {
+  0% {
+    opacity: 0;
+    transform: translateY(38px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes sheetSlideDown {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(36px) scale(0.975);
+  }
+}
+
+.animate-sheet-enter {
+  animation: sheetSlideUp 1440ms var(--ease-soft) both;
+}
+
+.animate-sheet-exit {
+  animation: sheetSlideDown 960ms var(--ease-exit) forwards;
+  pointer-events: none;
+}
+
+@keyframes cameraModalEnter {
+  0% {
+    transform: translate3d(0, 22px, 0) scale(0.985);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-camera-enter {
+  animation: cameraModalEnter 420ms var(--ease-soft) both;
+}
+
+/* Settings drawer: pure slide with zero fade */
+@keyframes settingsSlideInBottom {
+  0% {
+    transform: translate3d(0, 100%, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes settingsSlideOutBottom {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 100%, 0);
+  }
+}
+
+@keyframes settingsSlideInRight {
+  0% {
+    transform: translate3d(100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes settingsSlideOutRight {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+.animate-settings-enter {
+  will-change: transform;
+  animation: settingsSlideInBottom 1440ms var(--ease-clinic) both;
+}
+
+.animate-settings-exit {
+  will-change: transform;
+  animation: settingsSlideOutBottom 960ms var(--ease-exit) forwards;
+  pointer-events: none;
+}
+
+@media (min-width: 640px) {
+  .animate-settings-enter {
+    animation-name: settingsSlideInRight;
+  }
+
+  .animate-settings-exit {
+    animation-name: settingsSlideOutRight;
+  }
+}
+
+/* Camera shutter flash when capturing receipt */
+@keyframes shutterFlash {
+  0% {
+    opacity: 0.92;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.animate-shutter-flash {
+  animation: shutterFlash 960ms var(--ease-soft) forwards;
+}
+
+/* Toast notification entrance and exit */
+@keyframes noticeEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(22px) scale(0.955);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes noticeExit {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(16px) scale(0.96);
+  }
+}
+
+.animate-notice-enter {
+  animation: noticeEnter 1140ms var(--ease-soft) both;
+}
+
+.animate-notice-exit {
+  animation: noticeExit 840ms var(--ease-exit) forwards;
+  pointer-events: none;
+}
+
+/* Undo countdown bar matches UNDO_TIMEOUT_MS (5000ms) */
+@keyframes undoCountdown {
+  0% {
+    transform: scaleX(1);
+  }
+  100% {
+    transform: scaleX(0);
+  }
+}
+
+.animate-undo-countdown {
+  transform-origin: left center;
+  animation: undoCountdown 5000ms linear forwards;
+}
+
+/* Numeric value tick pop */
+@keyframes numberPopUp {
+  0% {
+    transform: translateY(5px) scale(0.8);
+    opacity: 0.62;
+  }
+  55% {
+    transform: translateY(-2.5px) scale(1.18);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes numberPopDown {
+  0% {
+    transform: translateY(-5px) scale(0.8);
+    opacity: 0.62;
+  }
+  55% {
+    transform: translateY(2px) scale(1.14);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-num-up {
+  display: inline-block;
+  animation: numberPopUp 660ms var(--ease-spring) both;
+}
+
+.animate-num-down {
+  display: inline-block;
+  animation: numberPopDown 660ms var(--ease-spring) both;
+}
+
+/* PIN screen feedback */
+@keyframes pinDotPop {
+  0% {
+    transform: scale(0.55);
+  }
+  60% {
+    transform: scale(1.3);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.animate-pin-dot {
+  animation: pinDotPop 660ms var(--ease-spring) both;
+}
+
+@keyframes pinShake {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-8px);
+  }
+  40% {
+    transform: translateX(8px);
+  }
+  60% {
+    transform: translateX(-5px);
+  }
+  80% {
+    transform: translateX(5px);
+  }
+}
+
+.animate-pin-shake {
+  animation: pinShake 960ms var(--ease-clinic) both;
+}
+
+/* Calm scan confirmation pulse */
+@keyframes scanConfirmPulse {
+  0% {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.015);
+  }
+}
+
+.scan-confirm-pulse {
+  animation: scanConfirmPulse 1950ms var(--ease-clinic) forwards;
+}
+
+/* Active barcode viewfinder scanline */
+@keyframes scannerSweep {
+  0%, 100% {
+    transform: translateY(0%);
+    opacity: 0.45;
+  }
+  50% {
+    transform: translateY(100%);
+    opacity: 1;
+  }
+}
+
+.animate-scanner-sweep {
+  animation: scannerSweep 6300ms ease-in-out infinite;
+}
+
+/* Shelf item row highlight glow on jump / barcode match */
+@keyframes shelfRowFlash {
+  0% {
+    box-shadow: 0 0 0 0 rgba(242, 180, 65, 0.72);
+    transform: scale(1.012);
+  }
+  45% {
+    box-shadow: 0 0 0 6px rgba(242, 180, 65, 0.16);
+    transform: scale(1);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(242, 180, 65, 0);
+    transform: scale(1);
+  }
+}
+
+.animate-shelf-flash {
+  animation: shelfRowFlash 2700ms var(--ease-clinic) 2;
+}
+
+/* Receipt photo smooth zoom */
+.clinic-receipt-zoom {
+  transition-property: transform, width;
+  transition-duration: var(--dur-med);
+  transition-timing-function: var(--ease-clinic);
+  transform-origin: top center;
+}
+
+/* Guided demo tour animations (reverted & 2x faster than original / 0.5x duration) */
+.animate-tour-backdrop-fade {
+  animation: backdropFade 170ms var(--ease-soft) both;
+}
+
+.animate-tour-backdrop-exit {
+  animation: backdropFadeOut 140ms var(--ease-exit) forwards;
+  pointer-events: none;
+}
+
+.animate-tour-card-pop {
+  animation: cardPop 220ms var(--ease-soft) both;
+}
+
+.animate-tour-card-exit {
+  animation: cardFadeOut 140ms var(--ease-exit) forwards;
+  pointer-events: none;
+}
+
+.animate-tour-check-pop {
+  animation: checkPop 200ms var(--ease-spring) both;
+}
+
+.tour-dot-transition {
+  transition-property: width, background-color;
+  transition-duration: 180ms;
+  transition-timing-function: var(--ease-clinic);
+}
+
+/* Guided demo tour spotlight beacon ring */
+@keyframes demoSpotlightRing {
+  0% {
+    box-shadow: 0 0 0 3px #F2B441, 0 0 0 6px rgba(242, 180, 65, 0.42), 0 0 24px rgba(242, 180, 65, 0.25);
+    opacity: 0.96;
+  }
+  50% {
+    box-shadow: 0 0 0 3.5px #F2B441, 0 0 0 12px rgba(242, 180, 65, 0.12), 0 0 32px rgba(242, 180, 65, 0.36);
+    opacity: 1;
+  }
+  100% {
+    box-shadow: 0 0 0 3px #F2B441, 0 0 0 6px rgba(242, 180, 65, 0.42), 0 0 24px rgba(242, 180, 65, 0.25);
+    opacity: 0.96;
+  }
+}
+
+.demo-spotlight-ring {
+  animation: demoSpotlightRing 800ms ease-in-out infinite;
+  will-change: transform;
+}
+
+/* Gentle bounce for demo inline hint ring inside the spotlighted area */
+@keyframes demoTargetPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 2px rgba(242, 180, 65, 0.9), 0 0 0 5px rgba(242, 180, 65, 0.22);
+  }
+  50% {
+    box-shadow: 0 0 0 3px rgba(242, 180, 65, 1), 0 0 0 9px rgba(242, 180, 65, 0.08);
+  }
+}
+
+.demo-target-pulse {
+  animation: demoTargetPulse 650ms ease-in-out infinite;
+}
+
+/* Directional pointer nudges aimed straight toward the highlighted target */
+@keyframes arrowBobUp {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes arrowBobDown {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(5px);
+  }
+}
+
+@keyframes arrowBobLeft {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(-5px);
+  }
+}
+
+@keyframes arrowBobRight {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(5px);
+  }
+}
+
+.demo-arrow-up {
+  animation: arrowBobUp 525ms ease-in-out infinite;
+}
+
+.demo-arrow-down {
+  animation: arrowBobDown 525ms ease-in-out infinite;
+}
+
+.demo-arrow-left {
+  animation: arrowBobLeft 525ms ease-in-out infinite;
+}
+
+.demo-arrow-right {
+  animation: arrowBobRight 525ms ease-in-out infinite;
+}
+
+/* Gentle clinic emblem hover / entrance nod */
+.clinic-emblem {
+  transition-property: transform;
+  transition-duration: var(--dur-med);
+  transition-timing-function: var(--ease-spring);
+}
+
+.clinic-emblem:hover {
+  transform: scale(1.06) rotate(-2deg);
+}
+
+/* Clean horizontal scroll strips (e.g. dynamic shelf filter tabs) */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Safe area bottom padding */
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+@media (max-height: 500px) {
+  .pb-safe {
+    padding-bottom: max(0.25rem, env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-height: 380px) {
+  .clinic-scroll-fade::after {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-delay: 0ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

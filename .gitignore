@@ -1,0 +1,13 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+
+# AI Studio and dev-agent artifacts
+.aistudio/
+public/assets/aistudio/
+metadata.json
+.playwright-cli/
