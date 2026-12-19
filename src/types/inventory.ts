@@ -49,6 +49,7 @@ export interface ParkedReceipt {
   id: string;
   createdAt: string;
   imageDataUrl: string;
+  thumbnailDataUrl?: string;
   label: string;
   status: 'pending' | 'logged';
   loggedAt?: string;

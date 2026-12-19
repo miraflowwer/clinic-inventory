@@ -1,40 +1,238 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  lazy,
+  memo,
+  Suspense,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Check, Minus, Plus, Search } from 'lucide-react';
 import { formatUnitLabel } from '../../constants/config';
-import { useClinic } from '../../context/ClinicContext';
+import {
+  useClinicActions,
+  useClinicData,
+  useClinicUI,
+} from '../../context/ClinicContext';
 import type { InventoryItem } from '../../types/inventory';
 import { getLocalDateString, getStockLevel } from '../../utils/inventoryMath';
 import { BarcodeScanIcon, ItemSupplyIcon, MedicineShelfIcon } from '../icons/ClinicIcons';
-import { CameraScannerModal } from '../receive/CameraScannerModal';
-import { ItemFormSheet } from './ItemFormSheet';
-import { NumericKeypadSheet } from './NumericKeypadSheet';
 import { AnimatedNumber } from '../ui/AnimatedNumber';
 import { HoldStepperButton } from '../ui/HoldStepperButton';
 import { SlidingSegmentIndicator } from '../ui/SlidingSegmentIndicator';
 
+const CameraScannerModal = lazy(() =>
+  import('../receive/CameraScannerModal').then((m) => ({ default: m.CameraScannerModal }))
+);
+const ItemFormSheet = lazy(() =>
+  import('./ItemFormSheet').then((m) => ({ default: m.ItemFormSheet }))
+);
+const NumericKeypadSheet = lazy(() =>
+  import('./NumericKeypadSheet').then((m) => ({ default: m.NumericKeypadSheet }))
+);
+
+interface ShelfItemRowProps {
+  item: InventoryItem;
+  todayStr: string;
+  isHighlighted: boolean;
+  isDemoActive: boolean;
+  itemIdx: number;
+  isFirstTourTarget: boolean;
+  onRegisterRef: (itemId: string, el: HTMLDivElement | null) => void;
+  onEdit: (item: InventoryItem) => void;
+  onOpenKeypad: (item: InventoryItem) => void;
+  onAdjust: (itemId: string, delta: number) => void;
+}
+
+const ShelfItemRow = memo(function ShelfItemRow({
+  item,
+  todayStr,
+  isHighlighted,
+  isDemoActive,
+  itemIdx,
+  isFirstTourTarget,
+  onRegisterRef,
+  onEdit,
+  onOpenKeypad,
+  onAdjust,
+}: ShelfItemRowProps) {
+  const [bump, setBump] = useState<'up' | 'down' | null>(null);
+  const bumpTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (bumpTimerRef.current !== null) window.clearTimeout(bumpTimerRef.current);
+    };
+  }, []);
+
+  const handleStep = (delta: number) => {
+    onAdjust(item.id, delta);
+    setBump(delta >= 0 ? 'up' : 'down');
+    if (bumpTimerRef.current !== null) window.clearTimeout(bumpTimerRef.current);
+    bumpTimerRef.current = window.setTimeout(() => setBump(null), 880);
+  };
+
+  const level = getStockLevel(item);
+  const updatedToday = item.lastCheckedDate === todayStr;
+  const bumpClass =
+    bump === 'up'
+      ? 'animate-row-bump-up'
+      : bump === 'down'
+        ? 'animate-row-bump-down'
+        : '';
+
+  return (
+    <div
+      data-tour={isFirstTourTarget ? 'shelf-first-item' : undefined}
+      ref={(el) => onRegisterRef(item.id, el)}
+      className={`clinic-list-row py-2.5 short:py-2 xshort:py-1.5 px-1.5 sm:px-2 flex items-center justify-between gap-2 clinic-transition-colors ${
+        isDemoActive ? '' : 'animate-row-enter'
+      } ${isHighlighted ? 'animate-shelf-flash' : bumpClass}`}
+      style={{
+        animationDelay:
+          bump || isDemoActive ? '0ms' : `${Math.min(itemIdx * 55, 420)}ms`,
+        backgroundColor: isHighlighted
+          ? 'var(--status-low-tint)'
+          : updatedToday
+            ? 'rgba(240, 230, 206, 0.55)'
+            : 'transparent',
+        borderRadius: isHighlighted || updatedToday ? '10px' : '0px',
+        borderColor: 'var(--border-hairline)',
+      }}
+    >
+      <button
+        type="button"
+        onClick={() => onEdit(item)}
+        className="flex-1 min-w-0 text-left pr-1 rounded-lg clinic-transition-press cursor-pointer flex items-center gap-3"
+      >
+        <ItemSupplyIcon item={item} className="w-8 h-8 shrink-0 clinic-emblem" />
+        <div className="min-w-0">
+          <span
+            className="type-body font-semibold leading-snug block"
+            style={{ color: 'var(--text-primary)' }}
+          >
+            {item.name}
+          </span>
+          <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+            <span className="type-sm" style={{ color: 'var(--text-muted)' }}>
+              {formatUnitLabel(item.unit, item.quantity)}
+            </span>
+            {item.expiryBatches && item.expiryBatches.length > 1 ? (
+              <>
+                <span aria-hidden="true" style={{ color: 'var(--border-hairline)' }}>
+                  ·
+                </span>
+                <span className="type-sm tabular-nums" style={{ color: 'var(--status-low)' }}>
+                  {item.expiryBatches
+                    .map((batch) =>
+                      batch.optionalExpiry
+                        ? `${batch.quantity} Exp ${batch.optionalExpiry}`
+                        : `${batch.quantity} no exp`
+                    )
+                    .join(' · ')}
+                </span>
+              </>
+            ) : item.optionalExpiry ? (
+              <>
+                <span aria-hidden="true" style={{ color: 'var(--border-hairline)' }}>
+                  ·
+                </span>
+                <span className="type-sm tabular-nums" style={{ color: 'var(--text-muted)' }}>
+                  Exp {item.optionalExpiry}
+                </span>
+              </>
+            ) : null}
+            {updatedToday && (
+              <>
+                <span aria-hidden="true" style={{ color: 'var(--border-hairline)' }}>
+                  ·
+                </span>
+                <span
+                  className="type-sm font-medium inline-flex items-center gap-1 animate-check-pop"
+                  style={{ color: 'var(--status-ok)' }}
+                >
+                  <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                  Updated today
+                </span>
+              </>
+            )}
+          </div>
+        </div>
+      </button>
+
+      <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+        <HoldStepperButton
+          aria-label={`Subtract one ${item.unit} from ${item.name}`}
+          onStep={() => handleStep(-1)}
+          disabled={item.quantity <= 0}
+          className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl border flex items-center justify-center disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+          style={{
+            backgroundColor: 'var(--bg-surface)',
+            borderColor: 'var(--border-hairline)',
+            color: 'var(--text-primary)',
+          }}
+        >
+          <Minus className="w-4 h-4" />
+        </HoldStepperButton>
+
+        <button
+          type="button"
+          aria-label={`Type exact count for ${item.name}, currently ${item.quantity}`}
+          onClick={() => onOpenKeypad(item)}
+          className="min-w-[40px] sm:min-w-[46px] h-10 sm:h-11 px-1.5 sm:px-2 rounded-xl font-display text-[19px] narrow:text-[17px] font-extrabold tabular-nums clinic-transition-press hover:bg-[#E2D6BC]/55 cursor-pointer"
+          style={{
+            color:
+              level === 'empty'
+                ? 'var(--status-empty)'
+                : level === 'low'
+                  ? 'var(--status-low)'
+                  : 'var(--text-primary)',
+          }}
+        >
+          <AnimatedNumber value={item.quantity} />
+        </button>
+
+        <HoldStepperButton
+          aria-label={`Add one ${item.unit} to ${item.name}`}
+          onStep={() => handleStep(1)}
+          className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl border flex items-center justify-center cursor-pointer"
+          style={{
+            backgroundColor: 'var(--bg-surface)',
+            borderColor: 'var(--border-hairline)',
+            color: 'var(--text-primary)',
+          }}
+        >
+          <Plus className="w-4 h-4" />
+        </HoldStepperButton>
+      </div>
+    </div>
+  );
+});
+
 export function ShelfCheckView() {
+  const { items, itemsById, sections } = useClinicData();
+  const { highlightedItemId, isDemoActive, demoStep } = useClinicUI();
   const {
-    items,
-    sections,
     adjustItemQuantity,
     setItemQuantity,
-    highlightedItemId,
     clearHighlightedItem,
     showNotice,
-    isDemoActive,
-    demoStep,
-  } = useClinic();
+  } = useClinicActions();
 
   const [selectedSectionId, setSelectedSectionId] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const deferredSearch = useDeferredValue(searchQuery);
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [scannerMounted, setScannerMounted] = useState(false);
   const [keypadItem, setKeypadItem] = useState<InventoryItem | null>(null);
+  const [keypadMounted, setKeypadMounted] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
+  const [formMounted, setFormMounted] = useState(false);
   const [editingItem, setEditingItem] = useState<InventoryItem | null>(null);
-  const [rowBump, setRowBump] = useState<{ id: string; dir: 'up' | 'down'; key: number } | null>(null);
   const rowRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const filterTabsRef = useRef<HTMLDivElement | null>(null);
-  const bumpTimerRef = useRef<number | null>(null);
 
   const todayStr = getLocalDateString();
   const highlightShelf = isDemoActive && demoStep === 5;
@@ -46,24 +244,13 @@ export function ShelfCheckView() {
           sections.findIndex((s) => s.id === selectedSectionId) + 1
         );
 
-  useEffect(() => {
-    return () => {
-      if (bumpTimerRef.current !== null) window.clearTimeout(bumpTimerRef.current);
-    };
+  const registerRowRef = useCallback((itemId: string, el: HTMLDivElement | null) => {
+    if (el) {
+      rowRefs.current.set(itemId, el);
+    } else {
+      rowRefs.current.delete(itemId);
+    }
   }, []);
-
-  const triggerAdjust = (itemId: string, delta: number) => {
-    adjustItemQuantity(itemId, delta);
-    setRowBump((prev) => ({
-      id: itemId,
-      dir: delta >= 0 ? 'up' : 'down',
-      key: (prev?.key ?? 0) + 1,
-    }));
-    if (bumpTimerRef.current !== null) window.clearTimeout(bumpTimerRef.current);
-    bumpTimerRef.current = window.setTimeout(() => {
-      setRowBump(null);
-    }, 880);
-  };
 
   // Scroll to highlighted item when jumping from Restock radar or camera scan
   useEffect(() => {
@@ -80,7 +267,7 @@ export function ShelfCheckView() {
   }, [clearHighlightedItem, highlightedItemId]);
 
   const filteredSections = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
     const visibleSections =
       selectedSectionId === 'all'
         ? sections
@@ -100,36 +287,51 @@ export function ShelfCheckView() {
         return { section, items: sectionItems };
       })
       .filter((group) => group.items.length > 0);
-  }, [items, searchQuery, sections, selectedSectionId]);
+  }, [items, deferredSearch, sections, selectedSectionId]);
 
   const totalVisibleItems = filteredSections.reduce(
     (sum, group) => sum + group.items.length,
     0
   );
 
-  const handleOpenNew = () => {
+  const handleOpenNew = useCallback(() => {
+    setFormMounted(true);
     setEditingItem(null);
     setFormOpen(true);
-  };
+  }, []);
 
-  const handleOpenEdit = (item: InventoryItem) => {
+  const handleOpenEdit = useCallback((item: InventoryItem) => {
+    setFormMounted(true);
     setEditingItem(item);
     setFormOpen(true);
-  };
+  }, []);
 
-  const handleShelfScanMatched = (itemId: string) => {
-    const matched = items.find((i) => i.id === itemId);
-    setScannerOpen(false);
-    setSelectedSectionId('all');
-    setSearchQuery('');
-    if (matched) {
-      showNotice(`Found ${matched.name}. Tap minus or plus to adjust.`, 'ok');
-    }
-    window.setTimeout(() => {
-      const el = rowRefs.current.get(itemId);
-      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }, 90);
-  };
+  const handleOpenKeypad = useCallback((item: InventoryItem) => {
+    setKeypadMounted(true);
+    setKeypadItem(item);
+  }, []);
+
+  const handleOpenScanner = useCallback(() => {
+    setScannerMounted(true);
+    setScannerOpen(true);
+  }, []);
+
+  const handleShelfScanMatched = useCallback(
+    (itemId: string) => {
+      const matched = itemsById.get(itemId);
+      setScannerOpen(false);
+      setSelectedSectionId('all');
+      setSearchQuery('');
+      if (matched) {
+        showNotice(`Found ${matched.name}. Tap minus or plus to adjust.`, 'ok');
+      }
+      window.setTimeout(() => {
+        const el = rowRefs.current.get(itemId);
+        el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 90);
+    },
+    [itemsById, showNotice]
+  );
 
   return (
     <div className="relative pt-2.5 short:pt-2 xshort:pt-1.5 flex flex-col h-full min-h-0 overflow-hidden">
@@ -184,7 +386,7 @@ export function ShelfCheckView() {
               <button
                 type="button"
                 aria-label="Scan box to find item on shelf"
-                onClick={() => setScannerOpen(true)}
+                onClick={handleOpenScanner}
                 className="min-h-[38px] px-2.5 rounded-xl border flex items-center justify-center gap-1.5 font-semibold text-[13px] shrink-0 clinic-transition-press clinic-icon-lift cursor-pointer whitespace-nowrap"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
@@ -234,7 +436,7 @@ export function ShelfCheckView() {
             <button
               type="button"
               aria-label="Scan box to find item on shelf"
-              onClick={() => setScannerOpen(true)}
+              onClick={handleOpenScanner}
               className="min-h-[46px] xshort:min-h-[40px] px-2.5 sm:px-3.5 rounded-xl border flex items-center justify-center gap-1.5 font-semibold type-sm shrink-0 clinic-transition-press clinic-icon-lift cursor-pointer"
               style={{
                 backgroundColor: 'var(--bg-surface)',
@@ -309,207 +511,68 @@ export function ShelfCheckView() {
             key={selectedSectionId}
             className="px-3.5 sm:px-5 py-3 space-y-4 short:py-2.5 short:space-y-3.5 xshort:py-2 xshort:space-y-2.5 narrow:px-3"
           >
-          {totalVisibleItems === 0 ? (
-            <div
-              className="py-8 px-4 text-center rounded-xl animate-card-pop"
-              style={{ backgroundColor: 'var(--bg-surface-subtle)' }}
-            >
-              <p className="type-body font-semibold" style={{ color: 'var(--text-primary)' }}>
-                No matching items on this shelf.
-              </p>
-              <p className="type-sm mt-1" style={{ color: 'var(--text-muted)' }}>
-                Try another search or add a new item below.
-              </p>
-            </div>
-          ) : (
-            filteredSections.map(({ section, items: sectionItems }, sectionIdx) => (
-              <div key={section.id} data-tour={sectionIdx === 0 ? 'shelf-first-group' : undefined}>
-                <div
-                  className={`flex items-baseline justify-between mb-1.5 ${
-                    isDemoActive ? '' : 'animate-slide-down'
-                  }`}
-                  style={{
-                    animationDelay: isDemoActive
-                      ? undefined
-                      : `${Math.min(sectionIdx * 90, 270)}ms`,
-                  }}
-                >
-                  <h2
-                    className="type-heading font-extrabold"
-                    style={{ color: 'var(--text-primary)' }}
-                  >
-                    {section.name}
-                  </h2>
-                  <span
-                    className="type-sm tabular-nums"
-                    style={{ color: 'var(--text-muted)' }}
-                  >
-                    {sectionItems.length} {sectionItems.length === 1 ? 'item' : 'items'}
-                  </span>
-                </div>
-
-                <div
-                  className="divide-y border-t border-b"
-                  style={{ borderColor: 'var(--border-hairline)' }}
-                >
-                  {sectionItems.map((item, itemIdx) => {
-                    const level = getStockLevel(item);
-                    const updatedToday = item.lastCheckedDate === todayStr;
-                    const isHighlighted = highlightedItemId === item.id;
-                    const isBumping = rowBump?.id === item.id;
-                    const bumpClass = isBumping
-                      ? rowBump.dir === 'up'
-                        ? 'animate-row-bump-up'
-                        : 'animate-row-bump-down'
-                      : '';
-
-                    return (
-                      <div
-                        key={item.id}
-                        data-tour={
-                          sectionIdx === 0 && itemIdx === 0
-                            ? 'shelf-first-item'
-                            : undefined
-                        }
-                        ref={(el) => {
-                          if (el) {
-                            rowRefs.current.set(item.id, el);
-                          } else {
-                            rowRefs.current.delete(item.id);
-                          }
-                        }}
-                        className={`py-2.5 short:py-2 xshort:py-1.5 px-1.5 sm:px-2 flex items-center justify-between gap-2 clinic-transition-colors ${
-                          isDemoActive ? '' : 'animate-row-enter'
-                        } ${
-                          isHighlighted ? 'animate-shelf-flash' : bumpClass
-                        }`}
-                        style={{
-                          animationDelay:
-                            isBumping || isDemoActive
-                              ? '0ms'
-                              : `${Math.min(itemIdx * 72, 540)}ms`,
-                          backgroundColor: isHighlighted
-                            ? 'var(--status-low-tint)'
-                            : updatedToday
-                              ? 'rgba(240, 230, 206, 0.55)'
-                              : 'transparent',
-                          borderRadius: isHighlighted || updatedToday ? '10px' : '0px',
-                          borderColor: 'var(--border-hairline)',
-                        }}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => handleOpenEdit(item)}
-                          className="flex-1 min-w-0 text-left pr-1 rounded-lg clinic-transition-press cursor-pointer flex items-center gap-3"
-                        >
-                          <ItemSupplyIcon item={item} className="w-8 h-8 shrink-0 clinic-emblem" />
-                          <div className="min-w-0">
-                            <span
-                              className="type-body font-semibold leading-snug block"
-                              style={{ color: 'var(--text-primary)' }}
-                            >
-                              {item.name}
-                            </span>
-                            <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                              <span className="type-sm" style={{ color: 'var(--text-muted)' }}>
-                                {formatUnitLabel(item.unit, item.quantity)}
-                              </span>
-                              {item.expiryBatches && item.expiryBatches.length > 1 ? (
-                                <>
-                                  <span aria-hidden="true" style={{ color: 'var(--border-hairline)' }}>
-                                    ·
-                                  </span>
-                                  <span className="type-sm tabular-nums" style={{ color: 'var(--status-low)' }}>
-                                    {item.expiryBatches
-                                      .map((batch) =>
-                                        batch.optionalExpiry
-                                          ? `${batch.quantity} Exp ${batch.optionalExpiry}`
-                                          : `${batch.quantity} no exp`
-                                      )
-                                      .join(' · ')}
-                                  </span>
-                                </>
-                              ) : item.optionalExpiry ? (
-                                <>
-                                  <span aria-hidden="true" style={{ color: 'var(--border-hairline)' }}>
-                                    ·
-                                  </span>
-                                  <span className="type-sm tabular-nums" style={{ color: 'var(--text-muted)' }}>
-                                    Exp {item.optionalExpiry}
-                                  </span>
-                                </>
-                              ) : null}
-                              {updatedToday && (
-                                <>
-                                  <span aria-hidden="true" style={{ color: 'var(--border-hairline)' }}>
-                                    ·
-                                  </span>
-                                  <span
-                                    className="type-sm font-medium inline-flex items-center gap-1 animate-check-pop"
-                                    style={{ color: 'var(--status-ok)' }}
-                                  >
-                                    <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                                    Updated today
-                                  </span>
-                                </>
-                              )}
-                            </div>
-                          </div>
-                        </button>
-
-                        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-                          <HoldStepperButton
-                            aria-label={`Subtract one ${item.unit} from ${item.name}`}
-                            onStep={() => triggerAdjust(item.id, -1)}
-                            disabled={item.quantity <= 0}
-                            className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl border flex items-center justify-center disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
-                            style={{
-                              backgroundColor: 'var(--bg-surface)',
-                              borderColor: 'var(--border-hairline)',
-                              color: 'var(--text-primary)',
-                            }}
-                          >
-                            <Minus className="w-4 h-4" />
-                          </HoldStepperButton>
-
-                          <button
-                            type="button"
-                            aria-label={`Type exact count for ${item.name}, currently ${item.quantity}`}
-                            onClick={() => setKeypadItem(item)}
-                            className="min-w-[40px] sm:min-w-[46px] h-10 sm:h-11 px-1.5 sm:px-2 rounded-xl font-display text-[19px] narrow:text-[17px] font-extrabold tabular-nums clinic-transition-press hover:bg-[#E2D6BC]/55 cursor-pointer"
-                            style={{
-                              color:
-                                level === 'empty'
-                                  ? 'var(--status-empty)'
-                                  : level === 'low'
-                                    ? 'var(--status-low)'
-                                    : 'var(--text-primary)',
-                            }}
-                          >
-                            <AnimatedNumber value={item.quantity} />
-                          </button>
-
-                          <HoldStepperButton
-                            aria-label={`Add one ${item.unit} to ${item.name}`}
-                            onStep={() => triggerAdjust(item.id, 1)}
-                            className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl border flex items-center justify-center cursor-pointer"
-                            style={{
-                              backgroundColor: 'var(--bg-surface)',
-                              borderColor: 'var(--border-hairline)',
-                              color: 'var(--text-primary)',
-                            }}
-                          >
-                            <Plus className="w-4 h-4" />
-                          </HoldStepperButton>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+            {totalVisibleItems === 0 ? (
+              <div
+                className="py-8 px-4 text-center rounded-xl animate-card-pop"
+                style={{ backgroundColor: 'var(--bg-surface-subtle)' }}
+              >
+                <p className="type-body font-semibold" style={{ color: 'var(--text-primary)' }}>
+                  No matching items on this shelf.
+                </p>
+                <p className="type-sm mt-1" style={{ color: 'var(--text-muted)' }}>
+                  Try another search or add a new item below.
+                </p>
               </div>
-            ))
-          )}
+            ) : (
+              filteredSections.map(({ section, items: sectionItems }, sectionIdx) => (
+                <div key={section.id} data-tour={sectionIdx === 0 ? 'shelf-first-group' : undefined}>
+                  <div
+                    className={`flex items-baseline justify-between mb-1.5 ${
+                      isDemoActive ? '' : 'animate-slide-down'
+                    }`}
+                    style={{
+                      animationDelay: isDemoActive
+                        ? undefined
+                        : `${Math.min(sectionIdx * 90, 270)}ms`,
+                    }}
+                  >
+                    <h2
+                      className="type-heading font-extrabold"
+                      style={{ color: 'var(--text-primary)' }}
+                    >
+                      {section.name}
+                    </h2>
+                    <span
+                      className="type-sm tabular-nums"
+                      style={{ color: 'var(--text-muted)' }}
+                    >
+                      {sectionItems.length} {sectionItems.length === 1 ? 'item' : 'items'}
+                    </span>
+                  </div>
 
+                  <div
+                    className="divide-y border-t border-b"
+                    style={{ borderColor: 'var(--border-hairline)' }}
+                  >
+                    {sectionItems.map((item, itemIdx) => (
+                      <ShelfItemRow
+                        key={item.id}
+                        item={item}
+                        todayStr={todayStr}
+                        isHighlighted={highlightedItemId === item.id}
+                        isDemoActive={isDemoActive}
+                        itemIdx={itemIdx}
+                        isFirstTourTarget={sectionIdx === 0 && itemIdx === 0}
+                        onRegisterRef={registerRowRef}
+                        onEdit={handleOpenEdit}
+                        onOpenKeypad={handleOpenKeypad}
+                        onAdjust={adjustItemQuantity}
+                      />
+                    ))}
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         </div>
 
@@ -537,26 +600,34 @@ export function ShelfCheckView() {
         </div>
       </section>
 
-      <NumericKeypadSheet
-        item={keypadItem}
-        onClose={() => setKeypadItem(null)}
-        onApply={setItemQuantity}
-      />
+      <Suspense fallback={null}>
+        {keypadMounted && (
+          <NumericKeypadSheet
+            item={keypadItem}
+            onClose={() => setKeypadItem(null)}
+            onApply={setItemQuantity}
+          />
+        )}
 
-      <ItemFormSheet
-        open={formOpen}
-        editingItem={editingItem}
-        onClose={() => setFormOpen(false)}
-      />
+        {formMounted && (
+          <ItemFormSheet
+            open={formOpen}
+            editingItem={editingItem}
+            onClose={() => setFormOpen(false)}
+          />
+        )}
 
-      <CameraScannerModal
-        open={scannerOpen}
-        mode="shelf"
-        title="Scan box"
-        subtitle="Find an item on the shelf"
-        onClose={() => setScannerOpen(false)}
-        onScanMatched={handleShelfScanMatched}
-      />
+        {scannerMounted && (
+          <CameraScannerModal
+            open={scannerOpen}
+            mode="shelf"
+            title="Scan box"
+            subtitle="Find an item on the shelf"
+            onClose={() => setScannerOpen(false)}
+            onScanMatched={handleShelfScanMatched}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

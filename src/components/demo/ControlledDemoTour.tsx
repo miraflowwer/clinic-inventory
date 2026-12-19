@@ -1,7 +1,15 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronLeft, ChevronRight, X } from 'lucide-react';
-import { useClinic } from '../../context/ClinicContext';
+import { useClinicActions, useClinicUI } from '../../context/ClinicContext';
 import {
   buildSpotlightSvgPath,
   clampSpotlightRect,
@@ -18,8 +26,13 @@ import {
   MOTION_DURATIONS,
 } from '../../utils/motion';
 import { BarcodeScanIcon } from '../icons/ClinicIcons';
-import { CameraScannerModal } from '../receive/CameraScannerModal';
 import { useAnimatedPresence } from '../ui/useAnimatedPresence';
+
+const CameraScannerModal = lazy(() =>
+  import('../receive/CameraScannerModal').then((m) => ({
+    default: m.CameraScannerModal,
+  }))
+);
 
 interface TourStepConfig {
   phase: string;
@@ -387,15 +400,14 @@ function prefersReducedMotion(): boolean {
 }
 
 export function ControlledDemoTour() {
-  const {
-    isDemoActive,
-    demoStep,
-    setDemoStep,
-    setActiveTab,
-    endDemo,
-  } = useClinic();
+  const { isDemoActive, demoStep } = useClinicUI();
+  const { setDemoStep, setActiveTab, endDemo } = useClinicActions();
 
   const [demoScannerOpen, setDemoScannerOpen] = useState(false);
+  const [scannerMounted, setScannerMounted] = useState(false);
+  useEffect(() => {
+    if (demoScannerOpen) setScannerMounted(true);
+  }, [demoScannerOpen]);
   const [viewport, setViewport] = useState<ViewportSize>(readViewportSize);
   const [targetCutout, setTargetCutout] = useState<SpotlightRect | null>(null);
   const [cardHeight, setCardHeight] = useState(256);
@@ -1191,13 +1203,17 @@ export function ControlledDemoTour() {
       {tourOverlay && createPortal(tourOverlay, document.body)}
 
       {/* Real scanner launched from Watch Demo Step 4 in safe mode */}
-      <CameraScannerModal
-        open={demoScannerOpen}
-        mode="demo"
-        title="Scanner preview"
-        subtitle="Test your camera or tap a sample below"
-        onClose={() => setDemoScannerOpen(false)}
-      />
+      {(scannerMounted || demoScannerOpen) && (
+        <Suspense fallback={null}>
+          <CameraScannerModal
+            open={demoScannerOpen}
+            mode="demo"
+            title="Scanner preview"
+            subtitle="Test your camera or tap a sample below"
+            onClose={() => setDemoScannerOpen(false)}
+          />
+        </Suspense>
+      )}
     </>
   );
 }

@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { useClinic } from '../../context/ClinicContext';
+import { useBackdropPause } from '../../hooks/useAdaptiveMotion';
 import type { BackupPayload } from '../../types/inventory';
 import {
   buildBackupCsv,
@@ -20,6 +21,7 @@ import {
   triggerFileDownload,
 } from '../../utils/backupIO';
 import { MOTION_DURATIONS } from '../../utils/motion';
+import { PWAInstallButton } from '../pwa/PWAInstallButton';
 import { AnimatedNumber } from '../ui/AnimatedNumber';
 import { HoldStepperButton } from '../ui/HoldStepperButton';
 import { useAnimatedPresence } from '../ui/useAnimatedPresence';
@@ -54,6 +56,7 @@ export function SettingsSheet() {
   const timersRef = useRef<number[]>([]);
 
   const presence = useAnimatedPresence(isSettingsOpen, MOTION_DURATIONS.sheetExit);
+  useBackdropPause(isSettingsOpen);
 
   useEffect(() => {
     const timers = timersRef.current;
@@ -575,7 +578,9 @@ export function SettingsSheet() {
               </div>
             )}
 
-            <div className="pt-2 border-t" style={{ borderColor: 'var(--border-hairline)' }}>
+            <div className="pt-2 border-t space-y-3" style={{ borderColor: 'var(--border-hairline)' }}>
+              <PWAInstallButton />
+
               {!confirmReset ? (
                 <button
                   type="button"

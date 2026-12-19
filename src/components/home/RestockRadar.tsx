@@ -1,8 +1,13 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { Check, ChevronDown, ChevronRight, Copy, Share2 } from 'lucide-react';
-import { EXPIRING_SOON_MONTHS, formatUnitLabel } from '../../constants/config';
-import { useClinic } from '../../context/ClinicContext';
-import { getExpiringSoonItems, getRestockBuckets } from '../../utils/inventoryMath';
+import { formatUnitLabel } from '../../constants/config';
+import {
+  useClinicActions,
+  useClinicData,
+  useClinicReceipts,
+  useClinicUI,
+} from '../../context/ClinicContext';
+import type { InventoryItem } from '../../types/inventory';
 import {
   copyTextToClipboard,
   formatRestockText,
@@ -14,21 +19,134 @@ import {
 } from '../icons/ClinicIcons';
 import { AnimatedNumber } from '../ui/AnimatedNumber';
 
+interface RestockRowProps {
+  item: InventoryItem;
+  tone: 'empty' | 'low';
+  collapsed: boolean;
+  onSelect: (itemId: string) => void;
+}
+
+const RestockRow = memo(function RestockRow({
+  item,
+  tone,
+  collapsed,
+  onSelect,
+}: RestockRowProps) {
+  const colorVar = tone === 'empty' ? 'var(--status-empty)' : 'var(--status-low)';
+  return (
+    <button
+      type="button"
+      tabIndex={collapsed ? -1 : 0}
+      onClick={() => onSelect(item.id)}
+      className="clinic-radar-row w-full py-2.5 short:py-2 xshort:py-1.5 flex items-center justify-between gap-2.5 text-left px-2 rounded-lg clinic-row-interactive cursor-pointer"
+      style={{ borderColor: 'var(--border-hairline)' }}
+    >
+      <div className="flex items-center gap-3 min-w-0">
+        <ItemSupplyIcon item={item} className="w-8 h-8 shrink-0 clinic-emblem" />
+        <div className="min-w-0">
+          <p
+            className="type-body font-semibold leading-snug"
+            style={{ color: 'var(--text-primary)' }}
+          >
+            {item.name}
+          </p>
+          <p className="type-sm" style={{ color: 'var(--text-muted)' }}>
+            Keep {item.minThreshold} {formatUnitLabel(item.unit, item.minThreshold)}
+          </p>
+        </div>
+      </div>
+      <div className="flex items-center gap-1.5 text-right shrink-0">
+        <span
+          className="type-body font-extrabold tabular-nums block whitespace-nowrap"
+          style={{ color: colorVar }}
+        >
+          {tone === 'empty' ? (
+            <>0 {formatUnitLabel(item.unit, 0)}</>
+          ) : (
+            <>
+              <AnimatedNumber value={item.quantity} /> {formatUnitLabel(item.unit, item.quantity)}
+            </>
+          )}
+        </span>
+        <ChevronRight
+          className="w-4 h-4 shrink-0 row-chevron opacity-55"
+          style={{ color: colorVar }}
+          aria-hidden="true"
+        />
+      </div>
+    </button>
+  );
+});
+
+interface ExpiringRowProps {
+  item: InventoryItem;
+  status: 'expired' | 'soon';
+  label: string;
+  collapsed: boolean;
+  onSelect: (itemId: string) => void;
+}
+
+const ExpiringRow = memo(function ExpiringRow({
+  item,
+  status,
+  label,
+  collapsed,
+  onSelect,
+}: ExpiringRowProps) {
+  const tone = status === 'expired' ? 'var(--status-empty)' : 'var(--status-low)';
+  return (
+    <button
+      type="button"
+      tabIndex={collapsed ? -1 : 0}
+      onClick={() => onSelect(item.id)}
+      className="clinic-radar-row w-full py-2.5 short:py-2 xshort:py-1.5 flex items-center justify-between gap-2.5 text-left px-2 rounded-lg clinic-row-interactive cursor-pointer"
+      style={{ borderColor: 'var(--border-hairline)' }}
+    >
+      <div className="flex items-center gap-3 min-w-0">
+        <ItemSupplyIcon item={item} className="w-8 h-8 shrink-0 clinic-emblem" />
+        <div className="min-w-0">
+          <p
+            className="type-body font-semibold leading-snug"
+            style={{ color: 'var(--text-primary)' }}
+          >
+            {item.name}
+          </p>
+          <p className="type-sm" style={{ color: 'var(--text-muted)' }}>
+            {item.quantity} {formatUnitLabel(item.unit, item.quantity)} on shelf
+          </p>
+        </div>
+      </div>
+      <div className="flex items-center gap-1.5 text-right shrink-0">
+        <span
+          className="type-sm font-bold tabular-nums whitespace-nowrap"
+          style={{ color: tone }}
+        >
+          {status === 'expired' ? `Expired ${label}` : `Exp ${label}`}
+        </span>
+        <ChevronRight
+          className="w-4 h-4 shrink-0 row-chevron opacity-55"
+          style={{ color: tone }}
+          aria-hidden="true"
+        />
+      </div>
+    </button>
+  );
+});
+
 interface RestockRadarProps {
   compact?: boolean;
 }
 
 export function RestockRadar({ compact = false }: RestockRadarProps) {
+  const { items, restockBuckets, expiringSoon } = useClinicData();
+  const { pendingReceipts } = useClinicReceipts();
+  const { isDemoActive, demoStep } = useClinicUI();
   const {
-    items,
-    pendingReceipts,
     openReceipt,
     setWaitingQueueOpen,
     jumpToShelfItem,
     showNotice,
-    isDemoActive,
-    demoStep,
-  } = useClinic();
+  } = useClinicActions();
   const [copiedRecently, setCopiedRecently] = useState(false);
   const [collapsed, setCollapsed] = useState({
     outOfStock: false,
@@ -51,8 +169,7 @@ export function RestockRadar({ compact = false }: RestockRadarProps) {
     setCollapsed((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const { outOfStock, runningLow } = getRestockBuckets(items);
-  const expiringSoon = getExpiringSoonItems(items, new Date(), EXPIRING_SOON_MONTHS);
+  const { outOfStock, runningLow } = restockBuckets;
   const allStocked = outOfStock.length === 0 && runningLow.length === 0;
   const highlightRestock = isDemoActive && demoStep === 1;
   const highlightCopyBtn = isDemoActive && demoStep === 2;
@@ -273,44 +390,13 @@ export function RestockRadar({ compact = false }: RestockRadarProps) {
                           style={{ borderColor: 'var(--border-hairline)' }}
                         >
                           {outOfStock.map((item) => (
-                            <button
+                            <RestockRow
                               key={item.id}
-                              type="button"
-                              tabIndex={collapsed.outOfStock ? -1 : 0}
-                              onClick={() => jumpToShelfItem(item.id)}
-                              className="w-full py-2.5 short:py-2 xshort:py-1.5 flex items-center justify-between gap-2.5 text-left px-2 rounded-lg clinic-row-interactive cursor-pointer"
-                              style={{
-                                borderColor: 'var(--border-hairline)',
-                              }}
-                            >
-                              <div className="flex items-center gap-3 min-w-0">
-                                <ItemSupplyIcon item={item} className="w-8 h-8 shrink-0 clinic-emblem" />
-                                <div className="min-w-0">
-                                  <p
-                                    className="type-body font-semibold leading-snug"
-                                    style={{ color: 'var(--text-primary)' }}
-                                  >
-                                    {item.name}
-                                  </p>
-                                  <p className="type-sm" style={{ color: 'var(--text-muted)' }}>
-                                    Keep {item.minThreshold} {formatUnitLabel(item.unit, item.minThreshold)}
-                                  </p>
-                                </div>
-                              </div>
-                              <div className="flex items-center gap-1.5 text-right shrink-0">
-                                <span
-                                  className="type-body font-extrabold tabular-nums block whitespace-nowrap"
-                                  style={{ color: 'var(--status-empty)' }}
-                                >
-                                  0 {formatUnitLabel(item.unit, 0)}
-                                </span>
-                                <ChevronRight
-                                  className="w-4 h-4 shrink-0 row-chevron opacity-55"
-                                  style={{ color: 'var(--status-empty)' }}
-                                  aria-hidden="true"
-                                />
-                              </div>
-                            </button>
+                              item={item}
+                              tone="empty"
+                              collapsed={collapsed.outOfStock}
+                              onSelect={jumpToShelfItem}
+                            />
                           ))}
                         </div>
                       </div>
@@ -365,44 +451,13 @@ export function RestockRadar({ compact = false }: RestockRadarProps) {
                           style={{ borderColor: 'var(--border-hairline)' }}
                         >
                           {runningLow.map((item) => (
-                            <button
+                            <RestockRow
                               key={item.id}
-                              type="button"
-                              tabIndex={collapsed.runningLow ? -1 : 0}
-                              onClick={() => jumpToShelfItem(item.id)}
-                              className="w-full py-2.5 short:py-2 xshort:py-1.5 flex items-center justify-between gap-2.5 text-left px-2 rounded-lg clinic-row-interactive cursor-pointer"
-                              style={{
-                                borderColor: 'var(--border-hairline)',
-                              }}
-                            >
-                              <div className="flex items-center gap-3 min-w-0">
-                                <ItemSupplyIcon item={item} className="w-8 h-8 shrink-0 clinic-emblem" />
-                                <div className="min-w-0">
-                                  <p
-                                    className="type-body font-semibold leading-snug"
-                                    style={{ color: 'var(--text-primary)' }}
-                                  >
-                                    {item.name}
-                                  </p>
-                                  <p className="type-sm" style={{ color: 'var(--text-muted)' }}>
-                                    Keep {item.minThreshold} {formatUnitLabel(item.unit, item.minThreshold)}
-                                  </p>
-                                </div>
-                              </div>
-                              <div className="flex items-center gap-1.5 text-right shrink-0">
-                                <span
-                                  className="type-body font-extrabold tabular-nums block whitespace-nowrap"
-                                  style={{ color: 'var(--status-low)' }}
-                                >
-                                  <AnimatedNumber value={item.quantity} /> {formatUnitLabel(item.unit, item.quantity)}
-                                </span>
-                                <ChevronRight
-                                  className="w-4 h-4 shrink-0 row-chevron opacity-55"
-                                  style={{ color: 'var(--status-low)' }}
-                                  aria-hidden="true"
-                                />
-                              </div>
-                            </button>
+                              item={item}
+                              tone="low"
+                              collapsed={collapsed.runningLow}
+                              onSelect={jumpToShelfItem}
+                            />
                           ))}
                         </div>
                       </div>
@@ -458,50 +513,16 @@ export function RestockRadar({ compact = false }: RestockRadarProps) {
                       className="divide-y border-t border-b"
                       style={{ borderColor: 'var(--border-hairline)' }}
                     >
-                      {expiringSoon.map(({ item, status, label }) => {
-                        const tone =
-                          status === 'expired' ? 'var(--status-empty)' : 'var(--status-low)';
-                        return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            tabIndex={collapsed.expiringSoon ? -1 : 0}
-                            onClick={() => jumpToShelfItem(item.id)}
-                            className="w-full py-2.5 short:py-2 xshort:py-1.5 flex items-center justify-between gap-2.5 text-left px-2 rounded-lg clinic-row-interactive cursor-pointer"
-                            style={{
-                              borderColor: 'var(--border-hairline)',
-                            }}
-                          >
-                            <div className="flex items-center gap-3 min-w-0">
-                              <ItemSupplyIcon item={item} className="w-8 h-8 shrink-0 clinic-emblem" />
-                              <div className="min-w-0">
-                                <p
-                                  className="type-body font-semibold leading-snug"
-                                  style={{ color: 'var(--text-primary)' }}
-                                >
-                                  {item.name}
-                                </p>
-                                <p className="type-sm" style={{ color: 'var(--text-muted)' }}>
-                                  {item.quantity} {formatUnitLabel(item.unit, item.quantity)} on shelf
-                                </p>
-                              </div>
-                            </div>
-                            <div className="flex items-center gap-1.5 text-right shrink-0">
-                              <span
-                                className="type-sm font-bold tabular-nums whitespace-nowrap"
-                                style={{ color: tone }}
-                              >
-                                {status === 'expired' ? `Expired ${label}` : `Exp ${label}`}
-                              </span>
-                              <ChevronRight
-                                className="w-4 h-4 shrink-0 row-chevron opacity-55"
-                                style={{ color: tone }}
-                                aria-hidden="true"
-                              />
-                            </div>
-                          </button>
-                        );
-                      })}
+                      {expiringSoon.map(({ item, status, label }) => (
+                        <ExpiringRow
+                          key={item.id}
+                          item={item}
+                          status={status}
+                          label={label}
+                          collapsed={collapsed.expiringSoon}
+                          onSelect={jumpToShelfItem}
+                        />
+                      ))}
                     </div>
                   </div>
                 </div>

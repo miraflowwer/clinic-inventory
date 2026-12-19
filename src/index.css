@@ -72,8 +72,10 @@
     position: relative;
     background-color: var(--bg-page);
     color: var(--text-primary);
-    /* Subtle 3% warm stationery grain */
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.032'/%3E%3C/svg%3E");
+    /* Subtle 3% warm stationery grain (pre-rendered 96x96 WebP tile instead of live feTurbulence) */
+    background-image: url('/grain.webp');
+    background-repeat: repeat;
+    background-size: 96px 96px;
   }
 
   /* Lightweight GPU-accelerated diagonally scrolling Rod of Asclepius pastel backdrop */
@@ -88,6 +90,11 @@
     background-size: 136px 136px;
     will-change: transform;
     animation: clinicBgScroll 18s linear infinite;
+  }
+
+  /* Pause scrolling backdrop automatically when tab hidden, covered by camera/modal, low battery, or Save-Data */
+  html[data-backdrop-paused="true"] body::before {
+    animation-play-state: paused;
   }
 
   #root {
@@ -589,24 +596,19 @@
 
 @keyframes bannerCollapseOut {
   0% {
-    max-height: 48px;
     transform: translate3d(0, 0, 0);
-    padding-top: 0.375rem;
-    padding-bottom: 0.375rem;
-    border-bottom-width: 1px;
+    opacity: 1;
   }
   100% {
-    max-height: 0;
     transform: translate3d(0, -100%, 0);
-    padding-top: 0;
-    padding-bottom: 0;
-    border-bottom-width: 0;
+    opacity: 0;
   }
 }
 
 .animate-banner-slide-up-exit {
   overflow: hidden;
-  animation: bannerCollapseOut var(--dur-med) var(--ease-clinic) forwards;
+  will-change: transform, opacity;
+  animation: bannerCollapseOut 480ms var(--ease-clinic) forwards;
   pointer-events: none;
 }
 
@@ -1036,32 +1038,26 @@
   animation: pinShake 960ms var(--ease-clinic) both;
 }
 
-/* Scan confirmation border ring ripple (zero opacity fade) */
+/* Scan confirmation border ring ripple (compositor-only transform + opacity) */
 @keyframes scanConfirmRipple {
   0% {
-    transform: scale(0.96);
-    border-width: 10px;
-    box-shadow: inset 0 0 0 10px rgba(36, 107, 71, 0.45);
-    border-color: rgba(36, 107, 71, 1);
-    background-color: rgba(36, 107, 71, 0.24);
+    transform: scale(0.95);
+    opacity: 1;
   }
-  45% {
+  50% {
     transform: scale(1);
-    border-width: 5px;
-    box-shadow: inset 0 0 0 4px rgba(36, 107, 71, 0.24);
-    border-color: rgba(36, 107, 71, 0.9);
-    background-color: rgba(36, 107, 71, 0.12);
+    opacity: 0.72;
   }
   100% {
-    transform: scale(1.02);
-    border-width: 0px;
-    box-shadow: inset 0 0 0 0px rgba(36, 107, 71, 0);
-    border-color: rgba(36, 107, 71, 0);
-    background-color: rgba(36, 107, 71, 0);
+    transform: scale(1.04);
+    opacity: 0;
   }
 }
 
 .scan-confirm-pulse {
+  border: 6px solid rgba(36, 107, 71, 0.92);
+  background-color: rgba(36, 107, 71, 0.14);
+  will-change: transform, opacity;
   animation: scanConfirmRipple 1950ms var(--ease-clinic) forwards;
 }
 
@@ -1099,12 +1095,13 @@
   animation: shelfRowFlash 2700ms var(--ease-clinic) 2;
 }
 
-/* Receipt photo smooth zoom */
+/* Receipt photo smooth compositor zoom */
 .clinic-receipt-zoom {
-  transition-property: transform, width;
-  transition-duration: var(--dur-med);
+  transition-property: transform;
+  transition-duration: 320ms;
   transition-timing-function: var(--ease-clinic);
   transform-origin: top center;
+  will-change: transform;
 }
 
 /* Camera video iris reveal (replaces opacity fade) */
@@ -1210,32 +1207,36 @@
   transition-timing-function: cubic-bezier(0.35, 0.1, 0.25, 1);
 }
 
-/* Guided demo tour spotlight beacon ring (calm, unhurried amber halo) */
+/* Guided demo tour spotlight beacon ring (compositor-only pulse, zero box-shadow repaint storm) */
 @keyframes demoSpotlightRing {
   0%, 100% {
-    box-shadow: 0 0 0 3px #F2B441, 0 0 0 6px rgba(242, 180, 65, 0.34), 0 0 20px rgba(242, 180, 65, 0.18);
+    transform: scale(1);
+    opacity: 0.95;
   }
   50% {
-    box-shadow: 0 0 0 3px #F2B441, 0 0 0 10px rgba(242, 180, 65, 0.10), 0 0 26px rgba(242, 180, 65, 0.28);
+    transform: scale(1.018);
+    opacity: 0.65;
   }
 }
 
 .demo-spotlight-ring {
+  box-shadow: 0 0 0 3px #F2B441, 0 0 0 7px rgba(242, 180, 65, 0.24), 0 0 18px rgba(242, 180, 65, 0.2);
   animation: demoSpotlightRing 2400ms ease-in-out infinite;
-  will-change: transform;
+  will-change: transform, opacity;
 }
 
 /* Gentle inline highlight ring inside the spotlighted control */
 @keyframes demoTargetPulse {
   0%, 100% {
-    box-shadow: 0 0 0 2px rgba(242, 180, 65, 0.85), 0 0 0 4px rgba(242, 180, 65, 0.18);
+    opacity: 1;
   }
   50% {
-    box-shadow: 0 0 0 2.5px rgba(242, 180, 65, 1), 0 0 0 7px rgba(242, 180, 65, 0.06);
+    opacity: 0.72;
   }
 }
 
 .demo-target-pulse {
+  box-shadow: 0 0 0 2px rgba(242, 180, 65, 0.9), 0 0 0 5px rgba(242, 180, 65, 0.16);
   animation: demoTargetPulse 2100ms ease-in-out infinite;
 }
 
@@ -1320,6 +1321,17 @@
 
 .clinic-emblem:hover {
   transform: scale(1.06) rotate(-2deg);
+}
+
+/* Off-screen rendering skip for smooth 300-item scrolling on low-RAM devices */
+.clinic-list-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 68px;
+}
+
+.clinic-radar-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 62px;
 }
 
 /* Clean horizontal scroll strips (e.g. dynamic shelf filter tabs) */

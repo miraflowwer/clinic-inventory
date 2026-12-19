@@ -8,13 +8,14 @@ import {
   RefreshCw,
   X,
 } from 'lucide-react';
-import { BrowserMultiFormatReader, type IScannerControls } from '@zxing/browser';
+import type { IScannerControls } from '@zxing/browser';
 import {
   SCAN_COOLDOWN_MS,
   TEST_BARCODES,
   TRACKING_UNITS,
 } from '../../constants/config';
-import { useClinic } from '../../context/ClinicContext';
+import { useClinicActions, useClinicData } from '../../context/ClinicContext';
+import { useBackdropPause } from '../../hooks/useAdaptiveMotion';
 import type { TrackingUnit } from '../../types/inventory';
 import { playScanBeep } from '../../utils/audioFeedback';
 import {
@@ -29,6 +30,53 @@ import {
   CameraPermissionModal,
   type CameraFailureReason,
 } from './CameraPermissionModal';
+
+const PREFERRED_BARCODE_FORMATS = [
+  'ean_13',
+  'ean_8',
+  'code_128',
+  'code_39',
+  'upc_a',
+  'upc_e',
+  'qr_code',
+] as const;
+
+interface DetectedBarcode {
+  rawValue?: string;
+}
+
+interface NativeBarcodeDetector {
+  detect: (
+    source: HTMLVideoElement | ImageBitmap | HTMLImageElement | HTMLCanvasElement
+  ) => Promise<DetectedBarcode[]>;
+}
+
+interface NativeBarcodeDetectorConstructor {
+  new (options?: { formats?: string[] }): NativeBarcodeDetector;
+  getSupportedFormats?: () => Promise<string[]>;
+}
+
+async function createNativeBarcodeDetector(): Promise<NativeBarcodeDetector | null> {
+  if (typeof window === 'undefined') return null;
+  const DetectorCtor = (
+    window as Window & { BarcodeDetector?: NativeBarcodeDetectorConstructor }
+  ).BarcodeDetector;
+  if (!DetectorCtor) return null;
+
+  try {
+    if (typeof DetectorCtor.getSupportedFormats === 'function') {
+      const supported = await DetectorCtor.getSupportedFormats();
+      const matched = PREFERRED_BARCODE_FORMATS.filter((fmt) =>
+        supported.includes(fmt)
+      );
+      if (matched.length === 0) return null;
+      return new DetectorCtor({ formats: [...matched] });
+    }
+    return new DetectorCtor({ formats: [...PREFERRED_BARCODE_FORMATS] });
+  } catch {
+    return null;
+  }
+}
 
 export interface CameraDeviceInfo {
   deviceId: string;
@@ -52,21 +100,16 @@ export function BarcodeScannerPanel({
   onScanMatched,
   onBarcodeCaptured,
 }: BarcodeScannerPanelProps) {
-  const {
-    items,
-    sections,
-    settings,
-    addToBatch,
-    linkBarcode,
-    createItem,
-    showNotice,
-  } = useClinic();
+  const { items, itemsById, sections, settings } = useClinicData();
+  const { addToBatch, linkBarcode, createItem, showNotice } = useClinicActions();
+  useBackdropPause(true);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const lastScanMapRef = useRef<Map<string, number>>(new Map());
   const controlsRef = useRef<IScannerControls | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const detectRafRef = useRef<number | null>(null);
   const unknownPromptRef = useRef<HTMLDivElement | null>(null);
 
   const [cameraState, setCameraState] = useState<'starting' | 'active' | 'unavailable'>('starting');
@@ -161,15 +204,15 @@ export function BarcodeScannerPanel({
     processBarcodeRef.current = processBarcode;
   }, [processBarcode]);
 
-  // Start live camera + cross-browser ZXing QR/barcode decoder
+  // Start live camera + native BarcodeDetector first, with lazy ZXing fallback
   useEffect(() => {
     let cancelled = false;
-    const reader = new BrowserMultiFormatReader(undefined, {
-      delayBetweenScanAttempts: 180,
-      delayBetweenScanSuccess: SCAN_COOLDOWN_MS,
-    });
 
     const cleanup = () => {
+      if (detectRafRef.current !== null) {
+        window.cancelAnimationFrame(detectRafRef.current);
+        detectRafRef.current = null;
+      }
       if (controlsRef.current) {
         try {
           controlsRef.current.stop();
@@ -248,6 +291,47 @@ export function BarcodeScannerPanel({
           setCameraState('active');
         }
 
+        const nativeDetector = await createNativeBarcodeDetector();
+        if (cancelled) return;
+
+        if (nativeDetector) {
+          let lastAttemptAt = 0;
+          let detecting = false;
+          const scanLoop = (now: number) => {
+            if (cancelled) return;
+            detectRafRef.current = window.requestAnimationFrame(scanLoop);
+            if (detecting || now - lastAttemptAt < 180) return;
+            if (videoEl.readyState < 2 || videoEl.videoWidth === 0) return;
+            lastAttemptAt = now;
+            detecting = true;
+            nativeDetector
+              .detect(videoEl)
+              .then((barcodes) => {
+                if (cancelled || !barcodes.length) return;
+                const value = barcodes[0]?.rawValue?.trim();
+                if (value) {
+                  processBarcodeRef.current(value);
+                }
+              })
+              .catch(() => {
+                // Ignore transient frame decode errors
+              })
+              .finally(() => {
+                detecting = false;
+              });
+          };
+          detectRafRef.current = window.requestAnimationFrame(scanLoop);
+          return;
+        }
+
+        const { BrowserMultiFormatReader } = await import('@zxing/browser');
+        if (cancelled) return;
+
+        const reader = new BrowserMultiFormatReader(undefined, {
+          delayBetweenScanAttempts: 180,
+          delayBetweenScanSuccess: SCAN_COOLDOWN_MS,
+        });
+
         const controls = await reader.decodeFromStream(stream, videoEl, (result) => {
           if (cancelled || !result) return;
           const text = result.getText();
@@ -316,9 +400,29 @@ export function BarcodeScannerPanel({
     event.target.value = '';
     if (!file) return;
 
-    const url = URL.createObjectURL(file);
     setPhotoScanStatus('Reading photo...');
+    const nativeDetector = await createNativeBarcodeDetector();
+    if (nativeDetector && typeof createImageBitmap === 'function') {
+      let bitmap: ImageBitmap | null = null;
+      try {
+        bitmap = await createImageBitmap(file);
+        const barcodes = await nativeDetector.detect(bitmap);
+        const nativeText = barcodes[0]?.rawValue?.trim();
+        if (nativeText) {
+          setPhotoScanStatus('');
+          processBarcode(nativeText, true);
+          return;
+        }
+      } catch {
+        // Fall through to ZXing photo decode
+      } finally {
+        bitmap?.close();
+      }
+    }
+
+    const url = URL.createObjectURL(file);
     try {
+      const { BrowserMultiFormatReader } = await import('@zxing/browser');
       const reader = new BrowserMultiFormatReader();
       const result = await reader.decodeFromImageUrl(url);
       const text = result.getText();
@@ -337,7 +441,7 @@ export function BarcodeScannerPanel({
 
   const handleConfirmLink = () => {
     if (!unknownBarcode || !selectedLinkItemId) return;
-    const target = items.find((i) => i.id === selectedLinkItemId);
+    const target = itemsById.get(selectedLinkItemId);
     if (!target) return;
     linkBarcode(target.id, unknownBarcode);
     if (onScanMatched) {

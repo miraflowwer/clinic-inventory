@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   Check,
@@ -29,9 +29,12 @@ import {
   SHELF_ICON_OPTIONS,
   suggestIconIdForItem,
 } from '../icons/ClinicIcons';
-import { BarcodeScannerPanel } from '../receive/BarcodeScannerPanel';
 import { SlidingSegmentIndicator } from '../ui/SlidingSegmentIndicator';
 import { useAnimatedPresence } from '../ui/useAnimatedPresence';
+
+const BarcodeScannerPanel = lazy(() =>
+  import('../receive/BarcodeScannerPanel').then((m) => ({ default: m.BarcodeScannerPanel }))
+);
 
 interface ItemFormSheetProps {
   open: boolean;
@@ -420,6 +423,10 @@ export function ItemFormSheet({ open, editingItem, onClose }: ItemFormSheetProps
               <img
                 src={option.src}
                 alt={option.label}
+                width={32}
+                height={32}
+                loading="lazy"
+                decoding="async"
                 draggable={false}
                 className="w-8 h-8 object-contain select-none pointer-events-none"
               />
@@ -559,11 +566,13 @@ export function ItemFormSheet({ open, editingItem, onClose }: ItemFormSheetProps
       </div>
 
       {scannerOpen && (
-        <BarcodeScannerPanel
-          mode="link"
-          onClose={() => setScannerOpen(false)}
-          onBarcodeCaptured={handleAddBarcode}
-        />
+        <Suspense fallback={null}>
+          <BarcodeScannerPanel
+            mode="link"
+            onClose={() => setScannerOpen(false)}
+            onBarcodeCaptured={handleAddBarcode}
+          />
+        </Suspense>
       )}
 
       <div className="flex gap-2">

@@ -1,8 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { Play, RotateCcw, Settings, X } from 'lucide-react';
-import { useClinic } from '../../context/ClinicContext';
+import {
+  useClinicActions,
+  useClinicData,
+  useClinicNotice,
+  useClinicReceipts,
+  useClinicUI,
+} from '../../context/ClinicContext';
+import { useIsSplitPane } from '../../hooks/useViewportMode';
 import type { ActiveTab, StatusNotice } from '../../types/inventory';
-import { getRestockBuckets } from '../../utils/inventoryMath';
 import { MOTION_DURATIONS } from '../../utils/motion';
 import { RestockRadar } from '../home/RestockRadar';
 import {
@@ -10,6 +16,7 @@ import {
   ReceiveTabIcon,
   ShelfTabIcon,
 } from '../icons/ClinicIcons';
+import { OfflineIndicator } from '../pwa/OfflineIndicator';
 import { ReceiveView } from '../receive/ReceiveView';
 import { ShelfCheckView } from '../shelf/ShelfCheckView';
 import { AnimatedNumber } from '../ui/AnimatedNumber';
@@ -32,23 +39,20 @@ export function AppShell({
 }: {
   children?: React.ReactNode;
 }) {
+  const { restockBuckets } = useClinicData();
+  const { pendingReceipts } = useClinicReceipts();
+  const { activeTab, isDemoActive, demoStep, showDemoOffer } = useClinicUI();
+  const { notice, undoAvailable } = useClinicNotice();
   const {
-    items,
-    pendingReceipts,
-    activeTab,
     setActiveTab,
     setSettingsOpen,
     setInfoModalTab,
-    notice,
     dismissNotice,
-    undoAvailable,
     undoLastAction,
-    isDemoActive,
-    demoStep,
-    showDemoOffer,
     dismissDemoOffer,
     startDemo,
-  } = useClinic();
+  } = useClinicActions();
+  const isSplitPane = useIsSplitPane();
 
   const singlePaneTabsRef = useRef<HTMLDivElement | null>(null);
   const splitPaneTabsRef = useRef<HTMLDivElement | null>(null);
@@ -69,7 +73,7 @@ export function AppShell({
   );
   const demoStripPresence = useAnimatedPresence(isDemoActive, MOTION_DURATIONS.tourExit);
 
-  const { outOfStock, runningLow } = getRestockBuckets(items);
+  const { outOfStock, runningLow } = restockBuckets;
   const attentionCount = outOfStock.length + runningLow.length + pendingReceipts.length;
   const highlightSettings = isDemoActive && demoStep === 6;
   const highlightWatchDemo = isDemoActive && demoStep === 7;
@@ -251,26 +255,24 @@ export function AppShell({
         </div>
       )}
 
-      {/* Main workspace area — fills remaining viewport height with zero outer page scroll */}
+      {/* Main workspace area — mounts ONLY the active single-pane OR split-pane tree */}
       <main className="order-4 flex-1 w-full max-w-[1400px] mx-auto px-2.5 sm:px-5 lg:px-7 pt-1.5 sm:pt-2 xshort:pt-1 pb-1.5 sm:pb-2.5 xshort:pb-1 flex flex-col min-h-0 overflow-hidden">
-        {/* Mobile, Landscape Phone & Tablet Portrait single-column (< 900px) */}
-        <div
-          className="flex-1 w-full max-w-[720px] wide-short:max-w-[860px] mx-auto flex flex-col min-h-0 overflow-hidden min-[900px]:hidden"
-        >
-          {activeTab === 'home' && <RestockRadar />}
-          {activeTab === 'receive' && <ReceiveView />}
-          {activeTab === 'shelf' && <ShelfCheckView />}
-        </div>
-
-        {/* Tablet Landscape & Desktop multi-pane (>= 900px) */}
-        <div className="hidden min-[900px]:grid grid-cols-[clamp(300px,34vw,420px)_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] gap-4 lg:gap-6 flex-1 min-h-0 overflow-hidden">
-          <aside className="min-h-0 flex flex-col overflow-hidden" aria-label="Low stock list">
-            <RestockRadar compact={false} />
-          </aside>
-          <div className="min-h-0 flex flex-col overflow-hidden">
-            {wideRightTab === 'receive' ? <ReceiveView /> : <ShelfCheckView />}
+        {!isSplitPane ? (
+          <div className="flex-1 w-full max-w-[720px] wide-short:max-w-[860px] mx-auto flex flex-col min-h-0 overflow-hidden">
+            {activeTab === 'home' && <RestockRadar />}
+            {activeTab === 'receive' && <ReceiveView />}
+            {activeTab === 'shelf' && <ShelfCheckView />}
           </div>
-        </div>
+        ) : (
+          <div className="grid grid-cols-[clamp(300px,34vw,420px)_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] gap-4 lg:gap-6 flex-1 min-h-0 overflow-hidden">
+            <aside className="min-h-0 flex flex-col overflow-hidden" aria-label="Low stock list">
+              <RestockRadar compact={false} />
+            </aside>
+            <div className="min-h-0 flex flex-col overflow-hidden">
+              {wideRightTab === 'receive' ? <ReceiveView /> : <ShelfCheckView />}
+            </div>
+          </div>
+        )}
       </main>
 
       {/* Status feedback bar (with smooth enter/exit & optional 5-second Undo) */}
@@ -532,6 +534,8 @@ export function AppShell({
           </div>
         </div>
       </nav>
+
+      <OfflineIndicator />
 
       {children}
     </div>

@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Camera, CameraOff, ImageUp, RefreshCw, RotateCcw, X } from 'lucide-react';
 import { MAX_RECEIPT_IMAGE_WIDTH, RECEIPT_JPEG_QUALITY } from '../../constants/config';
-import { compressReceiptImage } from '../../utils/imageCompress';
+import {
+  compressReceiptImageWithThumbnail,
+  createThumbnailFromCanvas,
+} from '../../utils/imageCompress';
+import { useBackdropPause } from '../../hooks/useAdaptiveMotion';
 import {
   acquireCameraWithBackDefault,
   isCameraPermissionError,
@@ -19,7 +23,12 @@ import {
 interface ReceiptCaptureModalProps {
   open: boolean;
   onClose: () => void;
-  onSaveReceipt: (imageDataUrl: string, label: string, openToLog: boolean) => void;
+  onSaveReceipt: (
+    imageDataUrl: string,
+    label: string,
+    openToLog: boolean,
+    thumbnailDataUrl?: string
+  ) => void;
 }
 
 export function ReceiptCaptureModal({
@@ -42,14 +51,17 @@ export function ReceiptCaptureModal({
   const [cameraMessage, setCameraMessage] = useState('');
   const [activeLabel, setActiveLabel] = useState('');
   const [previewDataUrl, setPreviewDataUrl] = useState<string | null>(null);
+  const [previewThumbUrl, setPreviewThumbUrl] = useState<string | null>(null);
   const [receiptName, setReceiptName] = useState('');
   const [busy, setBusy] = useState(false);
   const [shutterFlashKey, setShutterFlashKey] = useState(0);
   const presence = useAnimatedPresence(open, MOTION_DURATIONS.sheetExit);
+  useBackdropPause(open);
 
   useEffect(() => {
     if (!open) {
       setPreviewDataUrl(null);
+      setPreviewThumbUrl(null);
       setReceiptName('');
       setShowBackCamNotice(false);
       setShowPermModal(false);
@@ -160,8 +172,10 @@ export function ReceiptCaptureModal({
     }
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
     const dataUrl = canvas.toDataURL('image/jpeg', RECEIPT_JPEG_QUALITY);
+    const thumbUrl = createThumbnailFromCanvas(canvas);
     setShutterFlashKey((k) => k + 1);
     setPreviewDataUrl(dataUrl);
+    setPreviewThumbUrl(thumbUrl);
   };
 
   const handlePickFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -170,8 +184,10 @@ export function ReceiptCaptureModal({
     if (!file) return;
     setBusy(true);
     try {
-      const compressed = await compressReceiptImage(file);
-      setPreviewDataUrl(compressed);
+      const { imageDataUrl, thumbnailDataUrl } =
+        await compressReceiptImageWithThumbnail(file);
+      setPreviewDataUrl(imageDataUrl);
+      setPreviewThumbUrl(thumbnailDataUrl);
     } catch {
       setCameraMessage('Could not read that photo.');
     } finally {
@@ -183,8 +199,9 @@ export function ReceiptCaptureModal({
     if (!previewDataUrl) return;
     const nowTime = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     const label = receiptName.trim() || `Delivery (${nowTime})`;
-    onSaveReceipt(previewDataUrl, label, openToLog);
+    onSaveReceipt(previewDataUrl, label, openToLog, previewThumbUrl ?? undefined);
     setPreviewDataUrl(null);
+    setPreviewThumbUrl(null);
     setReceiptName('');
     onClose();
   };
@@ -389,7 +406,10 @@ export function ReceiptCaptureModal({
             <div className="flex flex-wrap min-[420px]:flex-nowrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => setPreviewDataUrl(null)}
+                onClick={() => {
+                  setPreviewDataUrl(null);
+                  setPreviewThumbUrl(null);
+                }}
                 className="min-h-[46px] xshort:min-h-[40px] px-3.5 rounded-xl border type-sm font-semibold inline-flex items-center justify-center gap-1.5 clinic-transition-press cursor-pointer shrink-0"
                 style={{
                   backgroundColor: 'var(--bg-surface)',

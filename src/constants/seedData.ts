@@ -1,9 +1,15 @@
-import slipSavedQuezonUrl from '../assets/slips/slip_saved_quezon.jpg';
-import slipSavedSugartowneUrl from '../assets/slips/slip_saved_sugartowne.jpg';
-import slipSavedSurgicalUrl from '../assets/slips/slip_saved_surgical.jpg';
-import slipWaitQuezonUrl from '../assets/slips/slip_wait_quezon.jpg';
-import slipWaitSugartowneUrl from '../assets/slips/slip_wait_sugartowne.jpg';
-import slipWaitSurgicalUrl from '../assets/slips/slip_wait_surgical.jpg';
+import slipSavedQuezonUrl from '../assets/slips/slip_saved_quezon.webp';
+import slipSavedQuezonThumbUrl from '../assets/slips/slip_saved_quezon_thumb.webp';
+import slipSavedSugartowneUrl from '../assets/slips/slip_saved_sugartowne.webp';
+import slipSavedSugartowneThumbUrl from '../assets/slips/slip_saved_sugartowne_thumb.webp';
+import slipSavedSurgicalUrl from '../assets/slips/slip_saved_surgical.webp';
+import slipSavedSurgicalThumbUrl from '../assets/slips/slip_saved_surgical_thumb.webp';
+import slipWaitQuezonUrl from '../assets/slips/slip_wait_quezon.webp';
+import slipWaitQuezonThumbUrl from '../assets/slips/slip_wait_quezon_thumb.webp';
+import slipWaitSugartowneUrl from '../assets/slips/slip_wait_sugartowne.webp';
+import slipWaitSugartowneThumbUrl from '../assets/slips/slip_wait_sugartowne_thumb.webp';
+import slipWaitSurgicalUrl from '../assets/slips/slip_wait_surgical.webp';
+import slipWaitSurgicalThumbUrl from '../assets/slips/slip_wait_surgical_thumb.webp';
 import type {
   ClinicSettings,
   InventoryItem,
@@ -319,6 +325,7 @@ export function createSeedReceipts(): ParkedReceipt[] {
       id: 'receipt-seed-wait-1',
       createdAt: new Date(now - 22 * min).toISOString(),
       imageDataUrl: slipWaitSugartowneUrl,
+      thumbnailDataUrl: slipWaitSugartowneThumbUrl,
       label: 'Sugartowne Med #DS-2048',
       status: 'pending',
     },
@@ -326,6 +333,7 @@ export function createSeedReceipts(): ParkedReceipt[] {
       id: 'receipt-seed-wait-2',
       createdAt: new Date(now - 1 * hour - 15 * min).toISOString(),
       imageDataUrl: slipWaitQuezonUrl,
+      thumbnailDataUrl: slipWaitQuezonThumbUrl,
       label: 'Quezon Pharma #DR-1184',
       status: 'pending',
     },
@@ -333,6 +341,7 @@ export function createSeedReceipts(): ParkedReceipt[] {
       id: 'receipt-seed-wait-3',
       createdAt: new Date(now - 2 * hour - 40 * min).toISOString(),
       imageDataUrl: slipWaitSurgicalUrl,
+      thumbnailDataUrl: slipWaitSurgicalThumbUrl,
       label: 'Metro Surgical #SI-4412',
       status: 'pending',
     },
@@ -343,6 +352,7 @@ export function createSeedReceipts(): ParkedReceipt[] {
       createdAt: new Date(now - 1 * day).toISOString(),
       loggedAt: new Date(now - 1 * day + 35 * min).toISOString(),
       imageDataUrl: slipSavedSugartowneUrl,
+      thumbnailDataUrl: slipSavedSugartowneThumbUrl,
       label: 'Sugartowne Med #DS-2019',
       status: 'logged',
       loggedItems: [
@@ -372,6 +382,7 @@ export function createSeedReceipts(): ParkedReceipt[] {
       createdAt: new Date(now - 3 * day).toISOString(),
       loggedAt: new Date(now - 3 * day + 50 * min).toISOString(),
       imageDataUrl: slipSavedQuezonUrl,
+      thumbnailDataUrl: slipSavedQuezonThumbUrl,
       label: 'Quezon Pharma #DR-1140',
       status: 'logged',
       loggedItems: [
@@ -403,6 +414,7 @@ export function createSeedReceipts(): ParkedReceipt[] {
       createdAt: new Date(now - 6 * day).toISOString(),
       loggedAt: new Date(now - 6 * day + 42 * min).toISOString(),
       imageDataUrl: slipSavedSurgicalUrl,
+      thumbnailDataUrl: slipSavedSurgicalThumbUrl,
       label: 'Metro Surgical #SI-4380',
       status: 'logged',
       loggedItems: [

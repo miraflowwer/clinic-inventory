@@ -91,8 +91,58 @@ export function loadItems(): InventoryItem[] {
   return seeded;
 }
 
+let pendingItemsToSave: InventoryItem[] | null = null;
+let saveItemsTimer: number | null = null;
+const ITEMS_SAVE_DEBOUNCE_MS = 250;
+
+export function flushPendingSaves(): void {
+  if (saveItemsTimer !== null) {
+    window.clearTimeout(saveItemsTimer);
+    saveItemsTimer = null;
+  }
+  if (pendingItemsToSave !== null) {
+    const snapshot = pendingItemsToSave;
+    pendingItemsToSave = null;
+    writeJson(STORAGE_KEYS.items, snapshot);
+  }
+}
+
+export function scheduleSaveItems(items: InventoryItem[]): void {
+  pendingItemsToSave = items;
+  if (typeof window === 'undefined') {
+    flushPendingSaves();
+    return;
+  }
+  if (saveItemsTimer !== null) {
+    window.clearTimeout(saveItemsTimer);
+  }
+  saveItemsTimer = window.setTimeout(() => {
+    saveItemsTimer = null;
+    if (pendingItemsToSave !== null) {
+      const snapshot = pendingItemsToSave;
+      pendingItemsToSave = null;
+      writeJson(STORAGE_KEYS.items, snapshot);
+    }
+  }, ITEMS_SAVE_DEBOUNCE_MS);
+}
+
 export function saveItems(items: InventoryItem[]): boolean {
+  if (saveItemsTimer !== null) {
+    window.clearTimeout(saveItemsTimer);
+    saveItemsTimer = null;
+  }
+  pendingItemsToSave = null;
   return writeJson(STORAGE_KEYS.items, items);
+}
+
+// Flush debounced edits immediately when switching apps, locking screen, or closing tab
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', flushPendingSaves);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      flushPendingSaves();
+    }
+  });
 }
 
 export function loadSections(): ShelfSection[] {
@@ -153,8 +203,12 @@ export function saveSessionUnlocked(unlocked: boolean): void {
   }
 }
 
+let cachedDbPromise: Promise<IDBDatabase | null> | null = null;
+
 function openReceiptDb(): Promise<IDBDatabase | null> {
-  return new Promise((resolve) => {
+  if (cachedDbPromise) return cachedDbPromise;
+
+  cachedDbPromise = new Promise((resolve) => {
     if (typeof window === 'undefined' || !('indexedDB' in window)) {
       resolve(null);
       return;
@@ -167,15 +221,61 @@ function openReceiptDb(): Promise<IDBDatabase | null> {
           db.createObjectStore(INDEXED_DB_CONFIG.storeName, { keyPath: 'id' });
         }
       };
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => resolve(null);
+      request.onsuccess = () => {
+        const db = request.result;
+        db.onclose = () => {
+          cachedDbPromise = null;
+        };
+        db.onversionchange = () => {
+          db.close();
+          cachedDbPromise = null;
+        };
+        resolve(db);
+      };
+      request.onerror = () => {
+        cachedDbPromise = null;
+        resolve(null);
+      };
+      request.onblocked = () => {
+        cachedDbPromise = null;
+        resolve(null);
+      };
     } catch {
+      cachedDbPromise = null;
       resolve(null);
     }
   });
+
+  return cachedDbPromise;
 }
 
 const RECEIPTS_V2_MARKER = 'orogo_clinic_v2_realistic_receipts_seeded';
+const RECEIPTS_V3_WEBP_MARKER = 'orogo_clinic_v3_webp_receipts_migrated';
+
+function refreshSeedReceiptMedia(
+  existing: ParkedReceipt[],
+  seeded: ParkedReceipt[]
+): { next: ParkedReceipt[]; changed: boolean } {
+  const seedById = new Map(seeded.map((s) => [s.id, s]));
+  let changed = false;
+  const next = existing.map((record) => {
+    const seed = seedById.get(record.id);
+    if (!seed) return record;
+    if (
+      record.imageDataUrl !== seed.imageDataUrl ||
+      record.thumbnailDataUrl !== seed.thumbnailDataUrl
+    ) {
+      changed = true;
+      return {
+        ...record,
+        imageDataUrl: seed.imageDataUrl,
+        thumbnailDataUrl: seed.thumbnailDataUrl,
+      };
+    }
+    return record;
+  });
+  return { next, changed };
+}
 
 export async function loadReceipts(): Promise<ParkedReceipt[]> {
   const seeded = createSeedReceipts();
@@ -190,19 +290,38 @@ export async function loadReceipts(): Promise<ParkedReceipt[]> {
         req.onerror = () => reject(req.error);
       });
       const v2Done = window.localStorage.getItem(RECEIPTS_V2_MARKER);
+      const v3Done = window.localStorage.getItem(RECEIPTS_V3_WEBP_MARKER);
+
       if (records.length > 0 && v2Done) {
-        return records.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+        const sorted = records.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+        if (!v3Done) {
+          const { next, changed } = refreshSeedReceiptMedia(sorted, seeded);
+          if (changed) {
+            for (const r of next) {
+              if (r.id.startsWith('receipt-seed-')) {
+                void putReceipt(r);
+              }
+            }
+          }
+          try {
+            window.localStorage.setItem(RECEIPTS_V3_WEBP_MARKER, '1');
+          } catch {
+            // Ignore quota errors on marker
+          }
+          return next;
+        }
+        return sorted;
       }
+
       if (!v2Done) {
-        const userCaptured = records.filter(
-          (r) => !r.id.startsWith('receipt-seed-')
-        );
+        const userCaptured = records.filter((r) => !r.id.startsWith('receipt-seed-'));
         const merged = [...userCaptured, ...seeded].sort((a, b) =>
           b.createdAt.localeCompare(a.createdAt)
         );
         await saveReceipts(merged);
         try {
           window.localStorage.setItem(RECEIPTS_V2_MARKER, '1');
+          window.localStorage.setItem(RECEIPTS_V3_WEBP_MARKER, '1');
         } catch {
           // Ignore quota errors on marker
         }
@@ -216,7 +335,20 @@ export async function loadReceipts(): Promise<ParkedReceipt[]> {
 
   const fallback = readJson<ParkedReceipt[]>(STORAGE_KEYS.receiptsFallback);
   const v2Done = window.localStorage.getItem(RECEIPTS_V2_MARKER);
+  const v3Done = window.localStorage.getItem(RECEIPTS_V3_WEBP_MARKER);
   if (Array.isArray(fallback) && v2Done) {
+    if (!v3Done) {
+      const { next, changed } = refreshSeedReceiptMedia(fallback, seeded);
+      if (changed) {
+        writeJson(STORAGE_KEYS.receiptsFallback, next);
+      }
+      try {
+        window.localStorage.setItem(RECEIPTS_V3_WEBP_MARKER, '1');
+      } catch {
+        // Ignore storage issues
+      }
+      return next;
+    }
     return fallback;
   }
   const userCaptured = Array.isArray(fallback)
@@ -226,10 +358,62 @@ export async function loadReceipts(): Promise<ParkedReceipt[]> {
   writeJson(STORAGE_KEYS.receiptsFallback, merged);
   try {
     window.localStorage.setItem(RECEIPTS_V2_MARKER, '1');
+    window.localStorage.setItem(RECEIPTS_V3_WEBP_MARKER, '1');
   } catch {
     // Ignore storage issues
   }
   return merged;
+}
+
+export async function putReceipt(receipt: ParkedReceipt, allReceiptsFallback?: ParkedReceipt[]): Promise<boolean> {
+  const db = await openReceiptDb();
+  if (db) {
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(INDEXED_DB_CONFIG.storeName, 'readwrite');
+        const store = tx.objectStore(INDEXED_DB_CONFIG.storeName);
+        store.put(receipt);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      return true;
+    } catch {
+      // Fall through to localStorage fallback
+    }
+  }
+  if (allReceiptsFallback) {
+    return writeJson(STORAGE_KEYS.receiptsFallback, allReceiptsFallback);
+  }
+  const existing = readJson<ParkedReceipt[]>(STORAGE_KEYS.receiptsFallback) ?? [];
+  const idx = existing.findIndex((r) => r.id === receipt.id);
+  const next = idx >= 0 ? existing.map((r) => (r.id === receipt.id ? receipt : r)) : [receipt, ...existing];
+  return writeJson(STORAGE_KEYS.receiptsFallback, next);
+}
+
+export async function deleteReceiptById(receiptId: string, allReceiptsFallback?: ParkedReceipt[]): Promise<boolean> {
+  const db = await openReceiptDb();
+  if (db) {
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(INDEXED_DB_CONFIG.storeName, 'readwrite');
+        const store = tx.objectStore(INDEXED_DB_CONFIG.storeName);
+        store.delete(receiptId);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      return true;
+    } catch {
+      // Fall through to localStorage fallback
+    }
+  }
+  if (allReceiptsFallback) {
+    return writeJson(STORAGE_KEYS.receiptsFallback, allReceiptsFallback);
+  }
+  const existing = readJson<ParkedReceipt[]>(STORAGE_KEYS.receiptsFallback) ?? [];
+  return writeJson(
+    STORAGE_KEYS.receiptsFallback,
+    existing.filter((r) => r.id !== receiptId)
+  );
 }
 
 export async function saveReceipts(receipts: ParkedReceipt[]): Promise<boolean> {

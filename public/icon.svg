@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" rx="112" fill="#F6EEDB"/>
+  <!-- Outer ledger sheet -->
+  <rect x="108" y="102" width="296" height="332" rx="34" fill="#FFFDF8" stroke="#1B2A4A" stroke-width="18"/>
+  <!-- Binder clip top -->
+  <rect x="192" y="70" width="128" height="56" rx="20" fill="#A67C52" stroke="#1B2A4A" stroke-width="14"/>
+  <circle cx="256" cy="98" r="9" fill="#FFFDF8"/>
+  <!-- Medical plus emblem badge -->
+  <rect x="196" y="176" width="120" height="120" rx="28" fill="#1F4E8C"/>
+  <path d="M256 204v64M224 236h64" stroke="#F2B441" stroke-width="26" stroke-linecap="round"/>
+  <!-- Clean ledger lines -->
+  <rect x="168" y="336" width="176" height="18" rx="9" fill="#1B2A4A"/>
+  <rect x="168" y="374" width="118" height="18" rx="9" fill="#A67C52"/>
+</svg>

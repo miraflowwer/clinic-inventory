@@ -1,11 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, CheckCircle2, ChevronLeft, ChevronRight, Minus, Plus, Search, Trash2 } from 'lucide-react';
 import {
   EXPIRY_MONTHS,
   EXPIRY_YEARS,
   formatUnitLabel,
 } from '../../constants/config';
-import { useClinic } from '../../context/ClinicContext';
+import {
+  useClinicActions,
+  useClinicData,
+  useClinicReceipts,
+} from '../../context/ClinicContext';
 import type { ParkedReceipt } from '../../types/inventory';
 import {
   computeBatchTotalUnits,
@@ -17,7 +21,10 @@ import { BarcodeScanIcon, ItemSupplyIcon } from '../icons/ClinicIcons';
 import { AnimatedNumber } from '../ui/AnimatedNumber';
 import { HoldStepperButton } from '../ui/HoldStepperButton';
 import { SlidingSegmentIndicator } from '../ui/SlidingSegmentIndicator';
-import { CameraScannerModal } from './CameraScannerModal';
+
+const CameraScannerModal = lazy(() =>
+  import('./CameraScannerModal').then((m) => ({ default: m.CameraScannerModal }))
+);
 
 const ZOOM_LEVELS = [1, 1.75, 2.5] as const;
 
@@ -26,10 +33,9 @@ interface ParkedReceiptViewProps {
 }
 
 export function ParkedReceiptView({ receipt }: ParkedReceiptViewProps) {
+  const { items, itemsById, incomingBatch } = useClinicData();
+  const { pendingReceipts } = useClinicReceipts();
   const {
-    items,
-    pendingReceipts,
-    incomingBatch,
     addToBatch,
     setBatchItemQuantity,
     setBatchItemExpiry,
@@ -38,13 +44,15 @@ export function ParkedReceiptView({ receipt }: ParkedReceiptViewProps) {
     discardReceipt,
     openReceipt,
     closeReceipt,
-  } = useClinic();
+  } = useClinicActions();
 
   const [zoom, setZoom] = useState<(typeof ZOOM_LEVELS)[number]>(1);
   const [searchQuery, setSearchQuery] = useState('');
+  const deferredSearch = useDeferredValue(searchQuery);
   const [openExpiryItemId, setOpenExpiryItemId] = useState<string | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [scannerMounted, setScannerMounted] = useState(false);
   const [removingIds, setRemovingIds] = useState<Set<string>>(new Set());
   const zoomGroupRef = useRef<HTMLDivElement | null>(null);
   const removeTimersRef = useRef<Map<string, number>>(new Map());
@@ -84,14 +92,14 @@ export function ParkedReceiptView({ receipt }: ParkedReceiptViewProps) {
   const showQueueBar = !isLogged && pendingReceipts.length > 1 && queueIndex >= 0;
 
   const searchResults = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
     if (!q) return [];
     return items.filter(
       (item) =>
         item.name.toLowerCase().includes(q) ||
         item.barcodes.some((code) => code.includes(q))
     );
-  }, [items, searchQuery]);
+  }, [items, deferredSearch]);
 
   const totalUnits = computeBatchTotalUnits(incomingBatch);
   const savedTotalUnits = getReceiptTotalUnits(receipt);
@@ -285,6 +293,7 @@ export function ParkedReceiptView({ receipt }: ParkedReceiptViewProps) {
                 <img
                   src={receipt.imageDataUrl}
                   alt={receipt.label}
+                  decoding="async"
                   className="w-full h-auto block rounded-lg shadow-sm"
                 />
               </div>
@@ -409,7 +418,10 @@ export function ParkedReceiptView({ receipt }: ParkedReceiptViewProps) {
 
                   <button
                     type="button"
-                    onClick={() => setScannerOpen(true)}
+                    onClick={() => {
+                      setScannerMounted(true);
+                      setScannerOpen(true);
+                    }}
                     className="min-h-[46px] xshort:min-h-[40px] px-3 rounded-xl border flex items-center justify-center gap-1.5 font-semibold type-sm shrink-0 clinic-transition-press clinic-icon-lift cursor-pointer"
                     style={{
                       backgroundColor: 'var(--bg-surface)',
@@ -444,7 +456,7 @@ export function ParkedReceiptView({ receipt }: ParkedReceiptViewProps) {
                   ) : (
                     <div className="divide-y border-t border-b" style={{ borderColor: 'var(--border-hairline)' }}>
                       {incomingBatch.map((entry, idx) => {
-                        const item = items.find((i) => i.id === entry.itemId);
+                        const item = itemsById.get(entry.itemId);
                         if (!item) return null;
                         const expiryOpen = openExpiryItemId === item.id;
                         const isExiting = removingIds.has(item.id);
@@ -624,13 +636,17 @@ export function ParkedReceiptView({ receipt }: ParkedReceiptViewProps) {
         </div>
       </section>
 
-      <CameraScannerModal
-        open={scannerOpen}
-        mode="receive"
-        title="Scan box for receipt"
-        subtitle="Counts are added to this receipt"
-        onClose={() => setScannerOpen(false)}
-      />
+      <Suspense fallback={null}>
+        {scannerMounted && (
+          <CameraScannerModal
+            open={scannerOpen}
+            mode="receive"
+            title="Scan box for receipt"
+            subtitle="Counts are added to this receipt"
+            onClose={() => setScannerOpen(false)}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

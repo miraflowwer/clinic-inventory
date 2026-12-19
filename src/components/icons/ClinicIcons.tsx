@@ -1,36 +1,36 @@
 import type { InventoryItem } from '../../types/inventory';
 
-import alcoholSprayImg from '../../assets/icons/alcohol_spray.png';
-import bandageRollImg from '../../assets/icons/bandage_roll.png';
-import barcodeScanImg from '../../assets/icons/barcode_scan.png';
-import bottleImg from '../../assets/icons/bottle.png';
-import bpCuffImg from '../../assets/icons/bp_cuff.png';
-import clinicBuildingImg from '../../assets/icons/clinic_building.png';
-import cottonBallsImg from '../../assets/icons/cotton_balls.png';
-import deliveryBoxImg from '../../assets/icons/delivery_box.png';
-import dropperBottleImg from '../../assets/icons/dropper_bottle.png';
-import faceMaskImg from '../../assets/icons/face_mask.png';
-import gauzeImg from '../../assets/icons/gauze.png';
-import glovesImg from '../../assets/icons/gloves.png';
-import homeTabImg from '../../assets/icons/home_tab.png';
-import medicineShelfImg from '../../assets/icons/medicine_shelf.png';
-import orsSachetImg from '../../assets/icons/ors_sachet.png';
-import pillBottleImg from '../../assets/icons/pill_bottle.png';
-import receiptSlipImg from '../../assets/icons/receipt_slip.png';
-import receiveTabImg from '../../assets/icons/receive_tab.png';
-import salineBagImg from '../../assets/icons/saline_bag.png';
-import sanitizerPumpImg from '../../assets/icons/sanitizer_pump.png';
-import scissorsImg from '../../assets/icons/scissors.png';
-import shelfTabImg from '../../assets/icons/shelf_tab.png';
-import stethoscopeImg from '../../assets/icons/stethoscope.png';
-import supplyBoxImg from '../../assets/icons/supply_box.png';
-import suturePackImg from '../../assets/icons/suture_pack.png';
-import swabPackImg from '../../assets/icons/swab_pack.png';
-import syringeImg from '../../assets/icons/syringe.png';
-import tabletStripImg from '../../assets/icons/tablet_strip.png';
-import thermometerImg from '../../assets/icons/thermometer.png';
-import creamTubeImg from '../../assets/icons/cream_tube.png';
-import vialImg from '../../assets/icons/vial.png';
+import alcoholSprayImg from '../../assets/icons/alcohol_spray.webp';
+import bandageRollImg from '../../assets/icons/bandage_roll.webp';
+import barcodeScanImg from '../../assets/icons/barcode_scan.webp';
+import bottleImg from '../../assets/icons/bottle.webp';
+import bpCuffImg from '../../assets/icons/bp_cuff.webp';
+import clinicBuildingImg from '../../assets/icons/clinic_building.webp';
+import cottonBallsImg from '../../assets/icons/cotton_balls.webp';
+import deliveryBoxImg from '../../assets/icons/delivery_box.webp';
+import dropperBottleImg from '../../assets/icons/dropper_bottle.webp';
+import faceMaskImg from '../../assets/icons/face_mask.webp';
+import gauzeImg from '../../assets/icons/gauze.webp';
+import glovesImg from '../../assets/icons/gloves.webp';
+import homeTabImg from '../../assets/icons/home_tab.webp';
+import medicineShelfImg from '../../assets/icons/medicine_shelf.webp';
+import orsSachetImg from '../../assets/icons/ors_sachet.webp';
+import pillBottleImg from '../../assets/icons/pill_bottle.webp';
+import receiptSlipImg from '../../assets/icons/receipt_slip.webp';
+import receiveTabImg from '../../assets/icons/receive_tab.webp';
+import salineBagImg from '../../assets/icons/saline_bag.webp';
+import sanitizerPumpImg from '../../assets/icons/sanitizer_pump.webp';
+import scissorsImg from '../../assets/icons/scissors.webp';
+import shelfTabImg from '../../assets/icons/shelf_tab.webp';
+import stethoscopeImg from '../../assets/icons/stethoscope.webp';
+import supplyBoxImg from '../../assets/icons/supply_box.webp';
+import suturePackImg from '../../assets/icons/suture_pack.webp';
+import swabPackImg from '../../assets/icons/swab_pack.webp';
+import syringeImg from '../../assets/icons/syringe.webp';
+import tabletStripImg from '../../assets/icons/tablet_strip.webp';
+import thermometerImg from '../../assets/icons/thermometer.webp';
+import creamTubeImg from '../../assets/icons/cream_tube.webp';
+import vialImg from '../../assets/icons/vial.webp';
 
 export interface ShelfIconOption {
   id: string;
@@ -94,13 +94,23 @@ interface IconProps {
   className?: string;
 }
 
-function PhotoIcon({ src, className }: { src: string; className: string }) {
+function PhotoIcon({
+  src,
+  className,
+  loading = 'lazy',
+}: {
+  src: string;
+  className: string;
+  loading?: 'lazy' | 'eager';
+}) {
   return (
     <img
       src={src}
       alt=""
       aria-hidden="true"
       draggable={false}
+      loading={loading}
+      decoding="async"
       referrerPolicy="no-referrer"
       className={`object-contain select-none pointer-events-none ${className}`}
     />
@@ -108,15 +118,15 @@ function PhotoIcon({ src, className }: { src: string; className: string }) {
 }
 
 export function ClinicBuildingIcon({ className = 'w-11 h-11' }: IconProps) {
-  return <PhotoIcon src={clinicBuildingImg} className={className} />;
+  return <PhotoIcon src={clinicBuildingImg} className={className} loading="eager" />;
 }
 
 export function DeliveryBoxIcon({ className = 'w-11 h-11' }: IconProps) {
-  return <PhotoIcon src={deliveryBoxImg} className={className} />;
+  return <PhotoIcon src={deliveryBoxImg} className={className} loading="eager" />;
 }
 
 export function MedicineShelfIcon({ className = 'w-11 h-11' }: IconProps) {
-  return <PhotoIcon src={medicineShelfImg} className={className} />;
+  return <PhotoIcon src={medicineShelfImg} className={className} loading="eager" />;
 }
 
 export function GlovesIcon({ className = 'w-8 h-8' }: IconProps) {
@@ -150,11 +160,11 @@ export function ItemSupplyIcon({
 }
 
 export function BarcodeScanIcon({ className = 'w-5 h-5' }: IconProps) {
-  return <PhotoIcon src={barcodeScanImg} className={`scale-110 ${className}`} />;
+  return <PhotoIcon src={barcodeScanImg} className={`scale-110 ${className}`} loading="eager" />;
 }
 
 export function ReceiptSlipIcon({ className = 'w-5 h-5' }: IconProps) {
-  return <PhotoIcon src={receiptSlipImg} className={`scale-110 ${className}`} />;
+  return <PhotoIcon src={receiptSlipImg} className={`scale-110 ${className}`} loading="eager" />;
 }
 
 export function HomeTabIcon({

@@ -3,27 +3,53 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { PinUnlockScreen } from './components/auth/PinUnlockScreen';
-import { ControlledDemoTour } from './components/demo/ControlledDemoTour';
+import { lazy, Suspense } from 'react';
 import { AppShell } from './components/layout/AppShell';
-import { PreviewInfoModal } from './components/layout/PreviewInfoModal';
-import { WaitingQueueDrawer } from './components/receive/WaitingQueueDrawer';
-import { SettingsSheet } from './components/settings/SettingsSheet';
-import { ClinicProvider, useClinic } from './context/ClinicContext';
+import { ClinicProvider, useClinicUI } from './context/ClinicContext';
+import { useAdaptiveMotion } from './hooks/useAdaptiveMotion';
+
+const PinUnlockScreen = lazy(() =>
+  import('./components/auth/PinUnlockScreen').then((m) => ({ default: m.PinUnlockScreen }))
+);
+const ControlledDemoTour = lazy(() =>
+  import('./components/demo/ControlledDemoTour').then((m) => ({ default: m.ControlledDemoTour }))
+);
+const PreviewInfoModal = lazy(() =>
+  import('./components/layout/PreviewInfoModal').then((m) => ({ default: m.PreviewInfoModal }))
+);
+const WaitingQueueDrawer = lazy(() =>
+  import('./components/receive/WaitingQueueDrawer').then((m) => ({ default: m.WaitingQueueDrawer }))
+);
+const SettingsSheet = lazy(() =>
+  import('./components/settings/SettingsSheet').then((m) => ({ default: m.SettingsSheet }))
+);
 
 function ClinicAppContent() {
-  const { isLocked } = useClinic();
+  useAdaptiveMotion();
+  const {
+    isLocked,
+    isWaitingQueueOpen,
+    isDemoActive,
+    isSettingsOpen,
+    isPreviewInfoOpen,
+  } = useClinicUI();
 
   if (isLocked) {
-    return <PinUnlockScreen />;
+    return (
+      <Suspense fallback={null}>
+        <PinUnlockScreen />
+      </Suspense>
+    );
   }
 
   return (
     <AppShell>
-      <WaitingQueueDrawer />
-      <ControlledDemoTour />
-      <SettingsSheet />
-      <PreviewInfoModal />
+      <Suspense fallback={null}>
+        {isWaitingQueueOpen && <WaitingQueueDrawer />}
+        {isDemoActive && <ControlledDemoTour />}
+        {isSettingsOpen && <SettingsSheet />}
+        {isPreviewInfoOpen && <PreviewInfoModal />}
+      </Suspense>
     </AppShell>
   );
 }

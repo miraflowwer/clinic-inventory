@@ -9,6 +9,7 @@ import React, {
 } from 'react';
 import {
   DEFAULT_MIN_THRESHOLD,
+  EXPIRING_SOON_MONTHS,
   NOTICE_TIMEOUT_MS,
   UNDO_TIMEOUT_MS,
 } from '../constants/config';
@@ -19,16 +20,19 @@ import {
   createSeedReceipts,
 } from '../constants/seedData';
 import {
+  deleteReceiptById,
   loadItems,
   loadReceipts,
   loadSections,
   loadSessionUnlocked,
   loadSettings,
+  putReceipt,
   saveItems,
   saveReceipts,
   saveSections,
   saveSessionUnlocked,
   saveSettings,
+  scheduleSaveItems,
 } from '../storage/localDb';
 import type {
   ActiveTab,
@@ -48,10 +52,13 @@ import {
   applyIncomingBatch,
   buildLoggedReceiptItems,
   computeBatchTotalUnits,
+  getExpiringSoonItems,
+  getRestockBuckets,
   getTabSlideDirection,
   linkBarcodeToItem,
   updateItemQuantity,
   upsertBatchEntry,
+  type ExpiringItemEntry,
 } from '../utils/inventoryMath';
 
 interface NewItemInput {
@@ -65,60 +72,68 @@ interface NewItemInput {
   optionalExpiry?: string;
 }
 
-interface ClinicContextValue {
-  // Active (real or demo sandbox) state
+export interface ClinicDataContextValue {
   items: InventoryItem[];
+  itemsById: Map<string, InventoryItem>;
   sections: ShelfSection[];
   settings: ClinicSettings;
+  incomingBatch: IncomingBatchEntry[];
+  restockBuckets: {
+    outOfStock: InventoryItem[];
+    runningLow: InventoryItem[];
+  };
+  expiringSoon: ExpiringItemEntry[];
+}
+
+export interface ClinicReceiptsContextValue {
   receipts: ParkedReceipt[];
   pendingReceipts: ParkedReceipt[];
   loggedReceipts: ParkedReceipt[];
-  incomingBatch: IncomingBatchEntry[];
+}
 
-  // UI Navigation
+export interface ClinicUIContextValue {
   activeTab: ActiveTab;
   tabDirection: 'forward' | 'back';
-  setActiveTab: (tab: ActiveTab) => void;
   activeReceiptId: string | null;
+  highlightedItemId: string | null;
+  isSettingsOpen: boolean;
+  infoModalTab: InfoModalTab | null;
+  isPreviewInfoOpen: boolean;
+  isWaitingQueueOpen: boolean;
+  isLocked: boolean;
+  isDemoActive: boolean;
+  demoStep: number;
+  showDemoOffer: boolean;
+}
+
+export interface ClinicNoticeContextValue {
+  notice: StatusNotice | null;
+  undoAvailable: boolean;
+}
+
+export interface ClinicActionsContextValue {
+  setActiveTab: (tab: ActiveTab) => void;
   openReceipt: (receiptId: string) => void;
   closeReceipt: () => void;
-  highlightedItemId: string | null;
   jumpToShelfItem: (itemId: string) => void;
   clearHighlightedItem: () => void;
-  isSettingsOpen: boolean;
   setSettingsOpen: (open: boolean) => void;
-  infoModalTab: InfoModalTab | null;
   setInfoModalTab: (tab: InfoModalTab | null) => void;
-  isPreviewInfoOpen: boolean;
   setPreviewInfoOpen: (open: boolean) => void;
-  isWaitingQueueOpen: boolean;
   setWaitingQueueOpen: (open: boolean) => void;
-
-  // Session unlock
-  isLocked: boolean;
   unlockSession: (pinAttempt: string) => boolean;
   lockSessionNow: () => void;
-
-  // Notices & undo
-  notice: StatusNotice | null;
   showNotice: (message: string, tone?: StatusNotice['tone']) => void;
   dismissNotice: () => void;
   undoLastAction: () => void;
-  undoAvailable: boolean;
-
-  // Receive batch actions
   addToBatch: (itemId: string, delta?: number) => void;
   setBatchItemQuantity: (itemId: string, quantity: number) => void;
   setBatchItemExpiry: (itemId: string, expiry: string | undefined) => void;
   removeBatchItem: (itemId: string) => void;
   clearBatch: () => void;
   commitIncomingBatch: (receiptIdToLog?: string) => void;
-
-  // Receipts
-  parkReceipt: (imageDataUrl: string, label?: string) => ParkedReceipt;
+  parkReceipt: (imageDataUrl: string, label?: string, thumbnailDataUrl?: string) => ParkedReceipt;
   discardReceipt: (receiptId: string) => void;
-
-  // Shelf check item mutations
   setItemQuantity: (itemId: string, nextQuantity: number) => void;
   adjustItemQuantity: (itemId: string, delta: number) => void;
   createItem: (input: NewItemInput) => InventoryItem;
@@ -131,26 +146,29 @@ interface ClinicContextValue {
   updateItem: (itemId: string, updates: Partial<Omit<InventoryItem, 'id'>>) => void;
   deleteItem: (itemId: string) => void;
   linkBarcode: (itemId: string, barcode: string) => void;
-
-  // Settings & sections
   updateSettings: (updates: Partial<ClinicSettings>) => void;
   addSection: (name: string) => ShelfSection | null;
   renameSection: (sectionId: string, name: string) => void;
   deleteSection: (sectionId: string) => void;
   restoreFromBackup: (payload: BackupPayload) => void;
   resetToSeedData: () => void;
-
-  // Demo tour sandbox
-  isDemoActive: boolean;
-  demoStep: number;
-  showDemoOffer: boolean;
   dismissDemoOffer: () => void;
   startDemo: () => void;
   setDemoStep: (step: number) => void;
   endDemo: (completed: boolean) => void;
 }
 
-const ClinicContext = createContext<ClinicContextValue | null>(null);
+type ClinicContextValue = ClinicDataContextValue &
+  ClinicReceiptsContextValue &
+  ClinicUIContextValue &
+  ClinicNoticeContextValue &
+  ClinicActionsContextValue;
+
+const ClinicDataContext = createContext<ClinicDataContextValue | null>(null);
+const ClinicReceiptsContext = createContext<ClinicReceiptsContextValue | null>(null);
+const ClinicUIContext = createContext<ClinicUIContextValue | null>(null);
+const ClinicNoticeContext = createContext<ClinicNoticeContextValue | null>(null);
+const ClinicActionsContext = createContext<ClinicActionsContextValue | null>(null);
 
 function makeId(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -193,9 +211,6 @@ export function ClinicProvider({ children }: { children: React.ReactNode }) {
   const [infoModalTab, setInfoModalTab] = useState<InfoModalTab | null>(null);
   const [isWaitingQueueOpen, setWaitingQueueOpen] = useState(false);
   const isPreviewInfoOpen = infoModalTab !== null;
-  const setPreviewInfoOpen = useCallback((open: boolean) => {
-    setInfoModalTab(open ? 'about' : null);
-  }, []);
   const [sessionUnlocked, setSessionUnlocked] = useState<boolean>(() => loadSessionUnlocked());
 
   // Notice and undo
@@ -203,6 +218,8 @@ export function ClinicProvider({ children }: { children: React.ReactNode }) {
   const [undoSnapshot, setUndoSnapshot] = useState<UndoSnapshot | null>(null);
   const noticeTimerRef = useRef<number | null>(null);
   const undoTimerRef = useRef<number | null>(null);
+  const skipNextDebouncedSaveRef = useRef(false);
+  const isFirstItemsMountRef = useRef(true);
 
   // Hydrate receipts from IndexedDB asynchronously on mount
   useEffect(() => {
@@ -225,9 +242,17 @@ export function ClinicProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  // Persist real state changes
+  // Debounced persist for real items (prevents synchronous JSON.stringify jank during rapid taps)
   useEffect(() => {
-    saveItems(realItems);
+    if (isFirstItemsMountRef.current) {
+      isFirstItemsMountRef.current = false;
+      return;
+    }
+    if (skipNextDebouncedSaveRef.current) {
+      skipNextDebouncedSaveRef.current = false;
+      return;
+    }
+    scheduleSaveItems(realItems);
   }, [realItems]);
 
   useEffect(() => {
@@ -238,53 +263,80 @@ export function ClinicProvider({ children }: { children: React.ReactNode }) {
     saveSettings(realSettings);
   }, [realSettings]);
 
-  const persistReceipts = useCallback((next: ParkedReceipt[]) => {
-    setRealReceipts(next);
-    void saveReceipts(next);
-  }, []);
-
   // Active pointers based on sandbox mode
   const items = isDemoActive ? sandboxItems : realItems;
   const sections = isDemoActive ? sandboxSections : realSections;
   const receipts = isDemoActive ? sandboxReceipts : realReceipts;
   const incomingBatch = isDemoActive ? sandboxBatch : realBatch;
-  const settings = realSettings;
+
+  const settings = useMemo<ClinicSettings>(
+    () => ({
+      ...realSettings,
+      defaultMinThreshold: realSettings.defaultMinThreshold ?? DEFAULT_MIN_THRESHOLD,
+    }),
+    [realSettings]
+  );
+
+  // Keep refs to latest values so action callbacks remain referentially stable
+  const itemsRef = useRef(items);
+  const realItemsRef = useRef(realItems);
+  const sectionsRef = useRef(sections);
+  const realSectionsRef = useRef(realSections);
+  const settingsRef = useRef(realSettings);
+  const receiptsRef = useRef(receipts);
+  const realReceiptsRef = useRef(realReceipts);
+  const incomingBatchRef = useRef(incomingBatch);
+  const isDemoActiveRef = useRef(isDemoActive);
+  const activeTabRef = useRef(activeTab);
+  const activeReceiptIdRef = useRef(activeReceiptId);
+  const undoSnapshotRef = useRef(undoSnapshot);
+
+  itemsRef.current = items;
+  realItemsRef.current = realItems;
+  sectionsRef.current = sections;
+  realSectionsRef.current = realSections;
+  settingsRef.current = realSettings;
+  receiptsRef.current = receipts;
+  realReceiptsRef.current = realReceipts;
+  incomingBatchRef.current = incomingBatch;
+  isDemoActiveRef.current = isDemoActive;
+  activeTabRef.current = activeTab;
+  activeReceiptIdRef.current = activeReceiptId;
+  undoSnapshotRef.current = undoSnapshot;
 
   const setActiveItems = useCallback(
     (updater: (prev: InventoryItem[]) => InventoryItem[]) => {
-      if (isDemoActive) {
+      if (isDemoActiveRef.current) {
         setSandboxItems(updater);
       } else {
         setRealItems(updater);
       }
     },
-    [isDemoActive]
-  );
-
-  const setActiveReceipts = useCallback(
-    (updater: (prev: ParkedReceipt[]) => ParkedReceipt[]) => {
-      if (isDemoActive) {
-        setSandboxReceipts(updater);
-      } else {
-        setRealReceipts((prev) => {
-          const next = updater(prev);
-          void saveReceipts(next);
-          return next;
-        });
-      }
-    },
-    [isDemoActive]
+    []
   );
 
   const setActiveBatch = useCallback(
     (updater: (prev: IncomingBatchEntry[]) => IncomingBatchEntry[]) => {
-      if (isDemoActive) {
+      if (isDemoActiveRef.current) {
         setSandboxBatch(updater);
       } else {
         setRealBatch(updater);
       }
     },
-    [isDemoActive]
+    []
+  );
+
+  // Derived memoized data indexes
+  const itemsById = useMemo(
+    () => new Map(items.map((item) => [item.id, item])),
+    [items]
+  );
+
+  const restockBuckets = useMemo(() => getRestockBuckets(items), [items]);
+
+  const expiringSoon = useMemo(
+    () => getExpiringSoonItems(items, new Date(), EXPIRING_SOON_MONTHS),
+    [items]
   );
 
   const pendingReceipts = useMemo(
@@ -299,6 +351,13 @@ export function ClinicProvider({ children }: { children: React.ReactNode }) {
         .sort((a, b) => (b.loggedAt ?? b.createdAt).localeCompare(a.loggedAt ?? a.createdAt)),
     [receipts]
   );
+
+  const isLocked = realSettings.pinEnabled && !sessionUnlocked;
+
+  // Actions (all referentially stable)
+  const setPreviewInfoOpen = useCallback((open: boolean) => {
+    setInfoModalTab(open ? 'about' : null);
+  }, []);
 
   const showNotice = useCallback(
     (message: string, tone: StatusNotice['tone'] = 'info') => {
@@ -330,22 +389,28 @@ export function ClinicProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const undoLastAction = useCallback(() => {
-    if (!undoSnapshot) return;
-    if (Date.now() > undoSnapshot.expiresAt) {
+    const snap = undoSnapshotRef.current;
+    if (!snap) return;
+    if (Date.now() > snap.expiresAt) {
       setUndoSnapshot(null);
       return;
     }
     if (undoTimerRef.current !== null) window.clearTimeout(undoTimerRef.current);
 
-    setActiveItems(() => undoSnapshot.previousItems);
-    if (undoSnapshot.previousReceipts) {
-      const restored = undoSnapshot.previousReceipts;
-      setActiveReceipts(() => restored);
+    setActiveItems(() => snap.previousItems);
+    if (snap.previousReceipts) {
+      const restored = snap.previousReceipts;
+      if (isDemoActiveRef.current) {
+        setSandboxReceipts(restored);
+      } else {
+        setRealReceipts(restored);
+        void saveReceipts(restored);
+      }
     }
 
     setUndoSnapshot(null);
     showNotice('Undone. Previous stock counts restored.', 'info');
-  }, [undoSnapshot, setActiveItems, setActiveReceipts, showNotice]);
+  }, [setActiveItems, showNotice]);
 
   // Navigation helpers
   const setActiveTab = useCallback((tab: ActiveTab) => {
@@ -386,26 +451,21 @@ export function ClinicProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   // Session lock
-  const isLocked = realSettings.pinEnabled && !sessionUnlocked;
-
-  const unlockSession = useCallback(
-    (pinAttempt: string) => {
-      if (pinAttempt === realSettings.pinCode) {
-        setSessionUnlocked(true);
-        saveSessionUnlocked(true);
-        return true;
-      }
-      return false;
-    },
-    [realSettings.pinCode]
-  );
+  const unlockSession = useCallback((pinAttempt: string) => {
+    if (pinAttempt === settingsRef.current.pinCode) {
+      setSessionUnlocked(true);
+      saveSessionUnlocked(true);
+      return true;
+    }
+    return false;
+  }, []);
 
   const lockSessionNow = useCallback(() => {
-    if (!realSettings.pinEnabled) return;
+    if (!settingsRef.current.pinEnabled) return;
     setSessionUnlocked(false);
     saveSessionUnlocked(false);
     setSettingsOpen(false);
-  }, [realSettings.pinEnabled]);
+  }, []);
 
   // Incoming batch
   const addToBatch = useCallback(
@@ -456,34 +516,62 @@ export function ClinicProvider({ children }: { children: React.ReactNode }) {
 
   const commitIncomingBatch = useCallback(
     (receiptIdToLog?: string) => {
-      if (incomingBatch.length === 0) return;
+      const batchSnapshot = incomingBatchRef.current;
+      if (batchSnapshot.length === 0) return;
 
-      const previousItems = items.map((item) => ({ ...item, barcodes: [...item.barcodes] }));
+      const currentItems = itemsRef.current;
+      const currentReceipts = receiptsRef.current;
+      const previousItems = currentItems.map((item) => ({
+        ...item,
+        barcodes: [...item.barcodes],
+      }));
       const previousReceipts = receiptIdToLog
-        ? receipts.map((r) => ({
+        ? currentReceipts.map((r) => ({
             ...r,
-            loggedItems: r.loggedItems ? r.loggedItems.map((li) => ({ ...li })) : undefined,
+            loggedItems: r.loggedItems
+              ? r.loggedItems.map((li) => ({ ...li }))
+              : undefined,
           }))
         : undefined;
-      const totalUnits = computeBatchTotalUnits(incomingBatch);
-      const loggedItemsSnapshot = buildLoggedReceiptItems(items, incomingBatch);
+      const totalUnits = computeBatchTotalUnits(batchSnapshot);
+      const loggedItemsSnapshot = buildLoggedReceiptItems(currentItems, batchSnapshot);
       const loggedAtIso = new Date().toISOString();
 
-      setActiveItems((prev) => applyIncomingBatch(prev, incomingBatch));
+      setActiveItems((prev) => applyIncomingBatch(prev, batchSnapshot));
 
       if (receiptIdToLog) {
-        setActiveReceipts((prev) =>
-          prev.map((r) =>
-            r.id === receiptIdToLog
-              ? {
-                  ...r,
-                  status: 'logged',
-                  loggedAt: loggedAtIso,
-                  loggedItems: loggedItemsSnapshot,
-                }
-              : r
-          )
-        );
+        if (isDemoActiveRef.current) {
+          setSandboxReceipts((prev) =>
+            prev.map((r) =>
+              r.id === receiptIdToLog
+                ? {
+                    ...r,
+                    status: 'logged',
+                    loggedAt: loggedAtIso,
+                    loggedItems: loggedItemsSnapshot,
+                  }
+                : r
+            )
+          );
+        } else {
+          setRealReceipts((prev) => {
+            let updatedRecord: ParkedReceipt | null = null;
+            const next = prev.map((r) => {
+              if (r.id !== receiptIdToLog) return r;
+              updatedRecord = {
+                ...r,
+                status: 'logged',
+                loggedAt: loggedAtIso,
+                loggedItems: loggedItemsSnapshot,
+              };
+              return updatedRecord;
+            });
+            if (updatedRecord) {
+              void putReceipt(updatedRecord, next);
+            }
+            return next;
+          });
+        }
         setActiveReceiptId(null);
       }
 
@@ -499,40 +587,57 @@ export function ClinicProvider({ children }: { children: React.ReactNode }) {
         expiresAt: Date.now() + UNDO_TIMEOUT_MS,
       });
     },
-    [incomingBatch, items, receipts, setActiveItems, setActiveReceipts, setActiveBatch, pushUndoNotice]
+    [setActiveItems, setActiveBatch, pushUndoNotice]
   );
 
-  // Receipts
+  // Receipts (targeted single-record IDB put/delete instead of clear+rewrite-all)
   const parkReceipt = useCallback(
-    (imageDataUrl: string, label?: string): ParkedReceipt => {
+    (imageDataUrl: string, label?: string, thumbnailDataUrl?: string): ParkedReceipt => {
       const now = new Date();
       const timeLabel = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
       const receipt: ParkedReceipt = {
         id: makeId('receipt'),
         createdAt: now.toISOString(),
         imageDataUrl,
+        thumbnailDataUrl,
         label: label || `Delivery slip (${timeLabel})`,
         status: 'pending',
       };
-      setActiveReceipts((prev) => [receipt, ...prev]);
+      if (isDemoActiveRef.current) {
+        setSandboxReceipts((prev) => [receipt, ...prev]);
+      } else {
+        setRealReceipts((prev) => {
+          const next = [receipt, ...prev];
+          void putReceipt(receipt, next);
+          return next;
+        });
+      }
       showNotice('Receipt parked for later.', 'low');
       return receipt;
     },
-    [setActiveReceipts, showNotice]
+    [showNotice]
   );
 
   const discardReceipt = useCallback(
     (receiptId: string) => {
-      setActiveReceipts((prev) => prev.filter((r) => r.id !== receiptId));
-      if (activeReceiptId === receiptId) {
+      if (isDemoActiveRef.current) {
+        setSandboxReceipts((prev) => prev.filter((r) => r.id !== receiptId));
+      } else {
+        setRealReceipts((prev) => {
+          const next = prev.filter((r) => r.id !== receiptId);
+          void deleteReceiptById(receiptId, next);
+          return next;
+        });
+      }
+      if (activeReceiptIdRef.current === receiptId) {
         setActiveReceiptId(null);
       }
       showNotice('Parked receipt removed.', 'info');
     },
-    [activeReceiptId, setActiveReceipts, showNotice]
+    [showNotice]
   );
 
-  // Shelf check item mutations (instant auto-save)
+  // Shelf check item mutations (debounced auto-save for smooth rapid tapping)
   const setItemQuantity = useCallback(
     (itemId: string, nextQuantity: number) => {
       setActiveItems((prev) => updateItemQuantity(prev, itemId, nextQuantity));
@@ -586,7 +691,7 @@ export function ClinicProvider({ children }: { children: React.ReactNode }) {
       optionalExpiry?: string,
       extraBarcodes?: string[]
     ) => {
-      const target = items.find((i) => i.id === itemId);
+      const target = itemsRef.current.find((i) => i.id === itemId);
       setActiveItems((prev) =>
         prev.map((item) =>
           item.id === itemId
@@ -599,7 +704,7 @@ export function ClinicProvider({ children }: { children: React.ReactNode }) {
         showNotice(`Added +${quantityToAdd} to ${target.name}${expText}.`, 'ok');
       }
     },
-    [items, setActiveItems, showNotice]
+    [setActiveItems, showNotice]
   );
 
   const updateItem = useCallback(
@@ -662,13 +767,13 @@ export function ClinicProvider({ children }: { children: React.ReactNode }) {
       const section: ShelfSection = {
         id,
         name: trimmed,
-        order: realSections.length,
+        order: realSectionsRef.current.length,
       };
       setRealSections((prev) => [...prev, section]);
       showNotice(`Added ${trimmed} shelf section.`, 'ok');
       return section;
     },
-    [realSections.length, showNotice]
+    [showNotice]
   );
 
   const renameSection = useCallback((sectionId: string, name: string) => {
@@ -681,11 +786,12 @@ export function ClinicProvider({ children }: { children: React.ReactNode }) {
 
   const deleteSection = useCallback(
     (sectionId: string) => {
-      if (realSections.length <= 1) {
+      const current = realSectionsRef.current;
+      if (current.length <= 1) {
         showNotice('Keep at least one shelf section.', 'low');
         return;
       }
-      const remaining = realSections
+      const remaining = current
         .filter((s) => s.id !== sectionId)
         .map((s, idx) => ({ ...s, order: idx }));
       const fallbackId = remaining[0].id;
@@ -698,11 +804,13 @@ export function ClinicProvider({ children }: { children: React.ReactNode }) {
       );
       showNotice(`Section removed. Items moved to ${remaining[0].name}.`, 'info');
     },
-    [realSections, showNotice]
+    [showNotice]
   );
 
   const restoreFromBackup = useCallback(
     (payload: BackupPayload) => {
+      skipNextDebouncedSaveRef.current = true;
+      saveItems(payload.items);
       setRealSections(payload.sections);
       setRealItems(payload.items);
       setRealSettings(payload.settings);
@@ -715,16 +823,19 @@ export function ClinicProvider({ children }: { children: React.ReactNode }) {
   const resetToSeedData = useCallback(() => {
     const seedItems = createSeedItems();
     const seedReceipts = createSeedReceipts();
+    skipNextDebouncedSaveRef.current = true;
+    saveItems(seedItems);
     setRealSections(DEFAULT_SECTIONS);
     setRealItems(seedItems);
     setRealSettings({ ...DEFAULT_SETTINGS, hasCompletedDemo: true });
     setRealBatch([]);
-    persistReceipts(seedReceipts);
+    setRealReceipts(seedReceipts);
+    void saveReceipts(seedReceipts);
     setActiveReceiptId(null);
     setSessionUnlocked(true);
     saveSessionUnlocked(true);
     showNotice('Sample clinic data restored.', 'ok');
-  }, [persistReceipts, showNotice]);
+  }, [showNotice]);
 
   // Controlled demo sandbox lifecycle
   const dismissDemoOffer = useCallback(() => {
@@ -733,7 +844,7 @@ export function ClinicProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const startDemo = useCallback(() => {
-    tabBeforeDemoRef.current = activeTab;
+    tabBeforeDemoRef.current = activeTabRef.current;
     setShowDemoOffer(false);
     setSettingsOpen(false);
     setActiveReceiptId(null);
@@ -741,16 +852,16 @@ export function ClinicProvider({ children }: { children: React.ReactNode }) {
     setNotice(null);
 
     setSandboxItems(
-      realItems.map((item) => ({ ...item, barcodes: [...item.barcodes] }))
+      realItemsRef.current.map((item) => ({ ...item, barcodes: [...item.barcodes] }))
     );
-    setSandboxSections(realSections.map((s) => ({ ...s })));
-    setSandboxReceipts(realReceipts.map((r) => ({ ...r })));
+    setSandboxSections(realSectionsRef.current.map((s) => ({ ...s })));
+    setSandboxReceipts(realReceiptsRef.current.map((r) => ({ ...r })));
     setSandboxBatch([]);
     setIsDemoActive(true);
     setDemoStep(0);
     setTabDirection('back');
     setActiveTabState('home');
-  }, [activeTab, realItems, realReceipts, realSections]);
+  }, []);
 
   const endDemo = useCallback(
     (completed: boolean) => {
@@ -773,43 +884,83 @@ export function ClinicProvider({ children }: { children: React.ReactNode }) {
     [showNotice]
   );
 
-  const value = useMemo<ClinicContextValue>(
+  const dataValue = useMemo<ClinicDataContextValue>(
     () => ({
       items,
+      itemsById,
       sections,
-      settings: {
-        ...settings,
-        defaultMinThreshold: settings.defaultMinThreshold ?? DEFAULT_MIN_THRESHOLD,
-      },
+      settings,
+      incomingBatch,
+      restockBuckets,
+      expiringSoon,
+    }),
+    [items, itemsById, sections, settings, incomingBatch, restockBuckets, expiringSoon]
+  );
+
+  const receiptsValue = useMemo<ClinicReceiptsContextValue>(
+    () => ({
       receipts,
       pendingReceipts,
       loggedReceipts,
-      incomingBatch,
+    }),
+    [receipts, pendingReceipts, loggedReceipts]
+  );
+
+  const uiValue = useMemo<ClinicUIContextValue>(
+    () => ({
       activeTab,
       tabDirection,
-      setActiveTab,
       activeReceiptId,
+      highlightedItemId,
+      isSettingsOpen,
+      infoModalTab,
+      isPreviewInfoOpen,
+      isWaitingQueueOpen,
+      isLocked,
+      isDemoActive,
+      demoStep,
+      showDemoOffer,
+    }),
+    [
+      activeTab,
+      tabDirection,
+      activeReceiptId,
+      highlightedItemId,
+      isSettingsOpen,
+      infoModalTab,
+      isPreviewInfoOpen,
+      isWaitingQueueOpen,
+      isLocked,
+      isDemoActive,
+      demoStep,
+      showDemoOffer,
+    ]
+  );
+
+  const noticeValue = useMemo<ClinicNoticeContextValue>(
+    () => ({
+      notice,
+      undoAvailable: undoSnapshot !== null,
+    }),
+    [notice, undoSnapshot]
+  );
+
+  const actionsValue = useMemo<ClinicActionsContextValue>(
+    () => ({
+      setActiveTab,
       openReceipt,
       closeReceipt,
-      highlightedItemId,
       jumpToShelfItem,
       clearHighlightedItem,
-      isSettingsOpen,
       setSettingsOpen,
-      infoModalTab,
       setInfoModalTab,
-      isPreviewInfoOpen,
       setPreviewInfoOpen,
-      isWaitingQueueOpen,
       setWaitingQueueOpen,
-      isLocked,
       unlockSession,
       lockSessionNow,
-      notice,
       showNotice,
       dismissNotice,
       undoLastAction,
-      undoAvailable: undoSnapshot !== null,
       addToBatch,
       setBatchItemQuantity,
       setBatchItemExpiry,
@@ -831,44 +982,23 @@ export function ClinicProvider({ children }: { children: React.ReactNode }) {
       deleteSection,
       restoreFromBackup,
       resetToSeedData,
-      isDemoActive,
-      demoStep,
-      showDemoOffer,
       dismissDemoOffer,
       startDemo,
       setDemoStep,
       endDemo,
     }),
     [
-      items,
-      sections,
-      settings,
-      receipts,
-      pendingReceipts,
-      loggedReceipts,
-      incomingBatch,
-      activeTab,
-      tabDirection,
       setActiveTab,
-      activeReceiptId,
       openReceipt,
       closeReceipt,
-      highlightedItemId,
       jumpToShelfItem,
       clearHighlightedItem,
-      isSettingsOpen,
-      infoModalTab,
-      isPreviewInfoOpen,
       setPreviewInfoOpen,
-      isWaitingQueueOpen,
-      isLocked,
       unlockSession,
       lockSessionNow,
-      notice,
       showNotice,
       dismissNotice,
       undoLastAction,
-      undoSnapshot,
       addToBatch,
       setBatchItemQuantity,
       setBatchItemExpiry,
@@ -890,22 +1020,71 @@ export function ClinicProvider({ children }: { children: React.ReactNode }) {
       deleteSection,
       restoreFromBackup,
       resetToSeedData,
-      isDemoActive,
-      demoStep,
-      showDemoOffer,
       dismissDemoOffer,
       startDemo,
       endDemo,
     ]
   );
 
-  return <ClinicContext.Provider value={value}>{children}</ClinicContext.Provider>;
+  return (
+    <ClinicActionsContext.Provider value={actionsValue}>
+      <ClinicDataContext.Provider value={dataValue}>
+        <ClinicReceiptsContext.Provider value={receiptsValue}>
+          <ClinicUIContext.Provider value={uiValue}>
+            <ClinicNoticeContext.Provider value={noticeValue}>
+              {children}
+            </ClinicNoticeContext.Provider>
+          </ClinicUIContext.Provider>
+        </ClinicReceiptsContext.Provider>
+      </ClinicDataContext.Provider>
+    </ClinicActionsContext.Provider>
+  );
+}
+
+export function useClinicData(): ClinicDataContextValue {
+  const ctx = useContext(ClinicDataContext);
+  if (!ctx) throw new Error('useClinicData must be used within ClinicProvider');
+  return ctx;
+}
+
+export function useClinicReceipts(): ClinicReceiptsContextValue {
+  const ctx = useContext(ClinicReceiptsContext);
+  if (!ctx) throw new Error('useClinicReceipts must be used within ClinicProvider');
+  return ctx;
+}
+
+export function useClinicUI(): ClinicUIContextValue {
+  const ctx = useContext(ClinicUIContext);
+  if (!ctx) throw new Error('useClinicUI must be used within ClinicProvider');
+  return ctx;
+}
+
+export function useClinicNotice(): ClinicNoticeContextValue {
+  const ctx = useContext(ClinicNoticeContext);
+  if (!ctx) throw new Error('useClinicNotice must be used within ClinicProvider');
+  return ctx;
+}
+
+export function useClinicActions(): ClinicActionsContextValue {
+  const ctx = useContext(ClinicActionsContext);
+  if (!ctx) throw new Error('useClinicActions must be used within ClinicProvider');
+  return ctx;
 }
 
 export function useClinic(): ClinicContextValue {
-  const ctx = useContext(ClinicContext);
-  if (!ctx) {
-    throw new Error('useClinic must be used within ClinicProvider');
-  }
-  return ctx;
+  const data = useClinicData();
+  const receipts = useClinicReceipts();
+  const ui = useClinicUI();
+  const notice = useClinicNotice();
+  const actions = useClinicActions();
+  return useMemo(
+    () => ({
+      ...data,
+      ...receipts,
+      ...ui,
+      ...notice,
+      ...actions,
+    }),
+    [data, receipts, ui, notice, actions]
+  );
 }

@@ -1,20 +1,22 @@
 import { ChevronRight, Clock, X } from 'lucide-react';
-import { useClinic } from '../../context/ClinicContext';
+import {
+  useClinicActions,
+  useClinicReceipts,
+  useClinicUI,
+} from '../../context/ClinicContext';
+import { useBackdropPause } from '../../hooks/useAdaptiveMotion';
 import { formatShortDate } from '../../utils/inventoryMath';
 import { MOTION_DURATIONS } from '../../utils/motion';
 import { ReceiptSlipIcon } from '../icons/ClinicIcons';
 import { useAnimatedPresence } from '../ui/useAnimatedPresence';
 
 export function WaitingQueueDrawer() {
-  const {
-    pendingReceipts,
-    isWaitingQueueOpen,
-    setWaitingQueueOpen,
-    openReceipt,
-    setActiveTab,
-  } = useClinic();
+  const { pendingReceipts } = useClinicReceipts();
+  const { isWaitingQueueOpen } = useClinicUI();
+  const { setWaitingQueueOpen, openReceipt, setActiveTab } = useClinicActions();
 
   const presence = useAnimatedPresence(isWaitingQueueOpen, MOTION_DURATIONS.sheetExit);
+  useBackdropPause(isWaitingQueueOpen);
 
   if (!presence.shouldRender) return null;
 
@@ -110,8 +112,12 @@ export function WaitingQueueDrawer() {
                     style={{ borderColor: 'var(--border-hairline)' }}
                   >
                     <img
-                      src={receipt.imageDataUrl}
+                      src={receipt.thumbnailDataUrl ?? receipt.imageDataUrl}
                       alt={receipt.label}
+                      width={56}
+                      height={72}
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-cover"
                     />
                   </div>

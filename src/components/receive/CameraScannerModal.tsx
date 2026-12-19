@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Minus, Plus, Trash2, X } from 'lucide-react';
 import { formatUnitLabel } from '../../constants/config';
-import { useClinic } from '../../context/ClinicContext';
+import { useClinicActions, useClinicData } from '../../context/ClinicContext';
+import { useBackdropPause } from '../../hooks/useAdaptiveMotion';
 import { computeBatchTotalUnits } from '../../utils/inventoryMath';
 import { MOTION_DURATIONS } from '../../utils/motion';
 import { AnimatedNumber } from '../ui/AnimatedNumber';
@@ -28,10 +29,12 @@ export function CameraScannerModal({
   onScanMatched,
   onCommitBatch,
 }: CameraScannerModalProps) {
-  const { items, incomingBatch, setBatchItemQuantity, removeBatchItem } = useClinic();
+  const { itemsById, incomingBatch } = useClinicData();
+  const { setBatchItemQuantity, removeBatchItem } = useClinicActions();
   const [removingIds, setRemovingIds] = useState<Set<string>>(new Set());
   const removeTimersRef = useRef<Map<string, number>>(new Map());
   const presence = useAnimatedPresence(open, MOTION_DURATIONS.sheetExit);
+  useBackdropPause(open);
 
   useEffect(() => {
     const timers = removeTimersRef.current;
@@ -99,7 +102,7 @@ export function CameraScannerModal({
           style={{ borderColor: 'var(--border-hairline)' }}
         >
           {incomingBatch.map((entry) => {
-            const item = items.find((i) => i.id === entry.itemId);
+            const item = itemsById.get(entry.itemId);
             if (!item) return null;
             const isExiting = removingIds.has(item.id);
             return (
